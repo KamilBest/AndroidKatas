@@ -22,7 +22,7 @@ POST /v1/prescriptions/{id}/reserve        body {"pharmacy_id":"p1","items":["rx
 ```
 A pharmacy in JSON has `opening_hours`, optional `is_24h` and `rating`; the backend adds new fields without warning.
 
-1. `Dtos.kt`: serialization annotations (snake_case, default values for optional fields).
+1. `Dtos.kt`: serialization annotations. The JSON uses snake_case (`opening_hours` → `openingHours`, `total_pages` → `totalPages`), and `is_24h` maps to `isOpen24h`. Optional fields get default values (`isOpen24h = false`, `rating = null`).
 2. `PharmacyApi`: Retrofit annotations. `reserve` returns `Response<…>`, the rest return the body directly.
 3. `createPharmacyApi`: Retrofit + `Json { ignoreUnknownKeys = true }`.
 4. `PharmacyRemoteDataSource`:

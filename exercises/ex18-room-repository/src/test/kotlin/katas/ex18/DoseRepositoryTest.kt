@@ -80,6 +80,12 @@ class DoseRepositoryTest {
         assertEquals(TakeResult.AlreadyTaken, repo.take("d1"))
     }
 
+    @Test fun `a day without doses is empty`() = runTest {
+        dao.table.value = listOf(entity("tomorrow", "2026-06-02T08:00"))
+        assertEquals(emptyList(), repo.todayDoses().first())
+        assertEquals(0, repo.pendingCount().first())
+    }
+
     @Test fun `pending count updates after take and skips duplicates`() = runTest {
         dao.table.value = listOf(entity("d1", "2026-06-01T09:30"), entity("d2", "2026-06-01T20:00"))
         repo.pendingCount().test {

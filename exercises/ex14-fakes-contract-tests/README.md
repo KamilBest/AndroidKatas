@@ -15,8 +15,8 @@ A *contract test* solves this: one set of tests that every implementation must p
 ## Task
 1. `InMemoryPatientRepository`: a fake built on `MutableStateFlow<Map<String, Patient>>`. Save = insert or update by id, deleting a missing id does nothing, `observeAll` is sorted by `name` and emits after every change.
 2. `InMemoryPatientRepositoryTest : PatientRepositoryContract()` (3 lines). The contract is ready.
-3. The same for `TablePatientRepository`. The contract finds a bug in it: find it, name it in a comment and fix it.
-4. `RegisterPatientUseCase`: the name after `trim` is not empty, the PESEL is unique, the id comes from `newId()`.
+3. The same for `TablePatientRepository`. The contract finds a bug in it: find it and fix it.
+4. `RegisterPatientUseCase`: a blank name → `InvalidName` (checked first, without touching the repository); a PESEL that already exists → `PeselTaken`; otherwise save the patient with the trimmed name and the id from `newId()` → `Registered`.
 
 **Extra (optional):** add one test of your own to the contract that passes on both implementations after the fix.
 

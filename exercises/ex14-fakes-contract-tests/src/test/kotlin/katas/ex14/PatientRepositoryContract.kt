@@ -44,6 +44,16 @@ abstract class PatientRepositoryContract {
         }
     }
 
+    @Test fun `observeAll emits after an update`() = runTest {
+        val repo = createRepository()
+        repo.save(ania)
+        repo.observeAll().test {
+            assertEquals(listOf(ania), awaitItem())
+            repo.save(ania.copy(name = "Anna"))
+            assertEquals(listOf(ania.copy(name = "Anna")), awaitItem())
+        }
+    }
+
     @Test fun `deleting missing patient is a no-op`() = runTest {
         val repo = createRepository()
         repo.save(ania)

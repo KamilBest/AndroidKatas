@@ -16,10 +16,10 @@ Example: the user types symptoms, the app is killed in the background, the user 
 
 ## Task
 1. `doctorId` comes from the navigation arguments (`savedStateHandle["doctorId"]`); missing → `IllegalStateException`.
-2. Fields `symptoms`, `sinceDays: Int?`, `urgent` live in `SavedStateHandle` (`getStateFlow` + write).
-3. `state`: the fields + validation (`symptoms` ≥ 10 characters after `trim`, `sinceDays` in 0..365) + `isSubmitting`. An empty form shows no errors.
+2. Fields `symptoms`, `sinceDays: Int?`, `urgent` live in `SavedStateHandle` (`getStateFlow` + write). Use the field names as keys: `"symptoms"`, `"sinceDays"`, `"urgent"`.
+3. `state`: the fields + validation (`symptoms` ≥ 10 characters after `trim`, `sinceDays` in 0..365) + `isSubmitting`. An error shows only for a field that is filled in, so an empty form shows no errors. `canSubmit` needs both fields valid (`sinceDays` set) and no submit running.
 4. `isSubmitting` and the submit result are **not** in the handle.
-5. `submit()`: only when the form is valid and nothing is running; on success clear the fields in the handle and send `Submitted(visitId)`; on error send `Error(message)`.
+5. `submit()`: only when the form is valid and nothing is running, with `symptoms` after `trim`; on success clear the fields in the handle and send `Submitted(visitId)`; on error send `Error(message)`.
 
 **Extra (optional):** explain in a comment why you don't keep the list of symptom suggestions from the API in the handle (~1 MB limit, `TransactionTooLargeException`).
 

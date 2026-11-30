@@ -17,8 +17,8 @@ Example: a dose planned for 08:00, now 09:00, `missedAfter` 30 min, not taken: `
 
 ## Task
 1. `todayDoses()`: today's doses in the patient's time zone, mapped to `Dose`:
-   - label `"Ibuprom 200 mg"`, local time,
-   - status: taken → `TAKEN`; more than `missedAfter` since the plan → `MISSED`; otherwise `PENDING`.
+   - label: the name and the dose, `"Ibuprom 200 mg"`; time: the local time in the patient's zone,
+   - status: taken → `TAKEN`; more than `missedAfter` since the plan → `MISSED`; otherwise `PENDING` (exactly `missedAfter` late is still `PENDING`).
 2. `pendingCount()`: the number of `PENDING` doses, emitted only when the number changes.
 3. `take(id)`: mark the dose as taken "now". A second try → `AlreadyTaken`.
 

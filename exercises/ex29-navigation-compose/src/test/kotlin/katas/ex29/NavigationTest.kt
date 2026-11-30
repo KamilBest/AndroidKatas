@@ -3,7 +3,9 @@ package katas.ex29
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.ComposeNavigator
 import androidx.navigation.testing.TestNavHostController
@@ -54,5 +56,11 @@ class NavigationTest {
         compose.onNodeWithText("Redeem").performClick()
         compose.onNodeWithText("Redeemed: rx-2").assertExists()
         assertTrue(nav.currentDestination!!.hasRoute<PrescriptionList>())
+    }
+
+    @Test fun `double click opens details only once`() {
+        compose.onNodeWithText("Prescription rx-1").performTouchInput { click(); click() }
+        compose.onNodeWithText("Details rx-1").assertExists()
+        assertEquals(1, detailEntries())
     }
 }

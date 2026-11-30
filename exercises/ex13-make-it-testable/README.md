@@ -10,11 +10,15 @@ Turn an untestable booking service into a class with injected dependencies, so t
 You refactor it into a class that gets all of these through its constructor, without changing what it does. The ready tests pass fakes (a fixed clock, fixed ids, a fake API) and stay red until the refactor is done.
 
 - **File:** `BookingService.kt` (tests are ready; they don't compile before the refactor)
-- **Run:** `./gradlew :ex13-make-it-testable:test detektMain`
+- **Run:** `./gradlew :ex13-make-it-testable:test :ex13-make-it-testable:detektMain`
 
 ## Task
-1. At the top of the file list the hidden dependencies (`now()`, `UUID`, the HTTP singleton, `GlobalScope`, `println`) and what each one breaks in tests.
-2. `object BookingService` → class `BookingService(clock, ids, api, analytics, appScope)`.
+1. Find the hidden dependencies (`now()`, `UUID`, the HTTP singleton, `GlobalScope`, `println`) and think about what each one breaks in tests.
+2. `object BookingService` → class `BookingService(clock, ids, api, analytics, appScope)`. The tests expect these types:
+   - `clock: Clock` and `appScope: CoroutineScope`,
+   - `ids`: a `fun interface` with one method that returns a `String` (the test passes `{ "abc123-def" }`),
+   - `interface BookingApi { suspend fun reserve(request: BookingRequest) }`,
+   - `interface Analytics { suspend fun track(event: String, params: Map<String, String>) }`.
 3. Same logic (see KDoc): less than 2 h from now → `TooLate`; weekend → `ClinicClosed`; `IOException` → `Failed(true)`, other error → `Failed(false)`; success → a "booking_created" event in the background and `Booked(id, "WAW-" + first 6 characters of id in upper case)`. Time is in the `Europe/Warsaw` zone.
 4. Detekt forbids `now()` without a clock and `GlobalScope`.
 

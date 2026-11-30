@@ -45,6 +45,9 @@ val offsetX by animateFloatAsState(targetValue = target, label = "x")
 // State read inside the lambda: only layout / draw runs again, not composition
 Box(Modifier.offset { IntOffset(offsetX.roundToInt(), 0) })
 Box(Modifier.graphicsLayer { translationX = offsetX })
+
+val shift: () -> Dp = { 12.dp }
+Box(Modifier.offset { IntOffset(shift().roundToPx(), 0) })   // Dp → pixels inside the lambda
 ```
 
 - [Android: Compose performance best practices](https://developer.android.com/develop/ui/compose/performance/bestpractices)

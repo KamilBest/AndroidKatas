@@ -19,7 +19,7 @@ You write the `PagingSource`, plus the function that tells Paging which page to 
 1. `load(params)`:
    - the first page is number 1 (`params.key` is then `null`),
    - take the page size from `params.loadSize`,
-   - `prevKey` = the previous page or `null` on the first one, `nextKey` = the next page or `null` on the last one,
+   - `prevKey` = the previous page or `null` on the first one, `nextKey` = the next page, or `null` on the last page or when the page came back empty,
    - `IOException` → `LoadResult.Error`.
 2. `getRefreshKey(state)`: the page number around the place the user was looking at (`anchorPosition`).
 

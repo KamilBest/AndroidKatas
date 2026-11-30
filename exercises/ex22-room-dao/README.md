@@ -19,7 +19,7 @@ Replace the `open … = TODO()` methods with abstract ones with Room annotations
 3. `insertDoses(list)`.
 4. `observeDosesBetween(from, to)`: doses in `[from, to]`, ascending by time.
 5. `markTaken(doseId, at)`: sets `takenAt` **only** when the dose was not taken yet; returns the number of changed rows.
-6. `replaceFutureDoses(…)`: keeps its body, but as a `@Transaction` it deletes the medication's future untaken doses and inserts the new ones.
+6. `replaceFutureDoses(…)`: stays an `open` method with a body, marked `@Transaction`. Add one more `@Query` that deletes the medication's future (`scheduledAt > now`) untaken doses, then call it and `insertDoses`.
 
 Room checks SQL at compile time, so a typo in a column name is a build error.
 

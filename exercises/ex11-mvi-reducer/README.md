@@ -24,9 +24,9 @@ You write only the reducer, following the table below.
 | `SelectSlot(slot)` | only a slot from the list | – |
 | `Confirm` | when a slot is selected and nothing is being sent: `isSubmitting` | `Book(…)` |
 | `Booked` / `BookingFailed` | sending ends (+ `error`) | `ShowConfirmation` / – |
-| `Back` | from `PICK_SLOT` goes back and clears the selection | from `PICK_DOCTOR`: `Close` |
+| `Back` | from `PICK_SLOT`: back to `PICK_DOCTOR`, clears the doctor, the slots and the slot | from `PICK_DOCTOR`: `Close` |
 
-An intent that is not allowed returns the same state and no effects.
+An intent that is not allowed returns the same state and no effects. While a booking is being sent (`isSubmitting`), `SelectDoctor`, `SelectSlot` and `Back` change nothing.
 
 **Extra (optional):** write `BookingStore(api, scope)` with `dispatch(intent)`: it calls the reducer, exposes a `StateFlow` and runs the effects (`FetchDoctors` → API → `DoctorsLoaded`).
 

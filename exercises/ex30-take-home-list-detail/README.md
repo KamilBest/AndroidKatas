@@ -5,7 +5,7 @@
 ## Goal
 Write the ViewModels of a prescription list and its details screen: mapping, screen states and error handling. The repository is ready (an interface). Treat it as a take-home task with a 50-minute timer.
 
-A small list-and-details app, like a typical take-home task: you get a repository and the screen models, and you write the logic in between.
+You get a repository and the screen models, and you write the logic in between.
 
 The list ViewModel turns prescriptions into display items (a title, "Valid until …", a badge), sorts them, and handles loading, an empty list, and errors with or without saved data. The details ViewModel shows one prescription by its id from the navigation arguments.
 
@@ -16,12 +16,12 @@ Example: a prescription valid until yesterday and not redeemed gets the badge `E
 - **Small steps:** `StepsTest.kt` tests single building blocks, start there: `./gradlew :ex30-take-home-list-detail:testDebugUnitTest --tests '*StepsTest'`
 
 ## Task
-1. `toItem(clock)`: title `"Amotaks 1000 mg"`, subtitle `"Valid until 12.03.2026"`, badge: redeemed → `REDEEMED`; the date has passed (today in `Europe/Warsaw`) → `EXPIRED`; otherwise `ACTIVE`.
+1. `toItem(clock)`: title `"Amotaks 1000 mg"`, subtitle `"Valid until 12.03.2026"`, badge: redeemed → `REDEEMED` (even when the date has passed); the date has passed (today in `Europe/Warsaw`) → `EXPIRED`; valid until today or later → `ACTIVE`.
 2. `PrescriptionListViewModel`:
    - refresh on start; `Loading` until the first refresh ends,
    - then `Content` (active ones from the nearest date, then redeemed, then expired) or `Empty`,
    - refresh error with an empty database → `Error("Could not load prescriptions")`,
-   - error with data in the database → `Content` stays + message `"No connection, showing saved data"`,
+   - error with data in the database → `Content` stays + the message `"No connection, showing saved data"` in `messages`,
    - `onRefresh()` → `isRefreshing = true` while it runs.
 3. `PrescriptionDetailViewModel`: `id` from `SavedStateHandle["id"]`, state `Found(item)` or `NotFound`.
 

@@ -47,6 +47,13 @@ class BookingReducerTest {
         assertEquals(Next(submitting.copy(isSubmitting = false, error = "taken")), reduce(submitting, BookingFailed("taken")))
     }
 
+    @Test fun `nothing changes the selection while booking is sent`() {
+        val submitting = pickingSlot.copy(selectedSlot = "10:00", isSubmitting = true)
+        assertEquals(Next(submitting), reduce(submitting, SelectSlot("11:00")))
+        assertEquals(Next(submitting), reduce(submitting, SelectDoctor("d2")))
+        assertEquals(Next(submitting), reduce(submitting, Back))
+    }
+
     @Test fun `back navigation`() {
         assertEquals(Next(BookingState(doctors = doctors)), reduce(pickingSlot.copy(selectedSlot = "10:00"), Back))
         assertEquals(Next(BookingState(), listOf(Effect.Close)), reduce(BookingState(), Back))

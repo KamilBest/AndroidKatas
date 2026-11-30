@@ -52,7 +52,7 @@ LaunchedEffect(Unit) {
 }
 
 // Collect only while the screen is at least STARTED
-val lifecycleOwner = LocalLifecycleOwner.current
+val lifecycleOwner = LocalLifecycleOwner.current   // androidx.lifecycle.compose.LocalLifecycleOwner
 LaunchedEffect(flow, lifecycleOwner) {
     lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
         flow.collect { handle(it) }

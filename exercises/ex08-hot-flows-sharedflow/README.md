@@ -16,7 +16,7 @@ You get three real cases from an app and pick and configure the right one for ea
 1. **`SessionEvents`:** each event goes to all active subscribers; a new subscriber does not get old events; `publish` is not `suspend`, has a buffer of 16, and drops the oldest event on overflow.
 2. **`DownloadQueue`:** each job goes to exactly one worker.
 3. **`HeartRateHub`:** one upstream for many screens; it starts with the first subscriber and stops 2 s after the last one; a new subscriber gets the latest reading at once.
-4. **`latestOnlyDemo`** (in the test): fill in what a slow `StateFlow` collector sees when values are emitted fast.
+4. **The last test in `HotFlowsTest`** shows what a slow `StateFlow` collector sees when values change fast. Before you run it, cover the `assertEquals` line and say what you expect, and why.
 
 **Extra (optional):** write a test that shows `shareIn` called inside a function creates two upstreams.
 

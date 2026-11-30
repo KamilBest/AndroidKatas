@@ -16,6 +16,7 @@ Example: no data and no network shows a full-screen error with Retry. Old data a
 
 ## Task
 1. On start, observe `repository.observeClaims()` and call `refresh()`. During the first load `isLoading = true`.
+   Map each `Claim` to `ClaimUi`: the amount with `formatPln`, `isPaid` when the status is `PAID`.
 2. When `refresh()` fails:
    - the list is empty → `error = "No connection"` (error screen with a Retry button),
    - the list is not empty → event `ShowSnackbar("Could not refresh")`, the data stays.

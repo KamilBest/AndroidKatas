@@ -5,7 +5,7 @@
 ## Goal
 A patient sent a claim with no signal, so it went into a queue (outbox). When the network is back, WorkManager must send it, even if the app is closed. Write the worker, its factory and the scheduling.
 
-Some work must finish even if the user closes the app, for example sending a claim that was written offline. WorkManager runs such work when its conditions are met (the network is available), retries it later after a failure, and survives app and phone restarts.
+WorkManager runs work that must finish even if the user closes the app: it waits for its conditions (the network is available), retries later after a failure, and survives app and phone restarts.
 
 Unsent claims wait in an `Outbox`. You write the worker that sends them and reports success, retry or failure; a factory that gives the worker its `Outbox`; and the scheduling: only with network, with backoff, and never two syncs in the queue.
 
@@ -15,7 +15,7 @@ Unsent claims wait in an `Outbox`. You write the worker that sends them and repo
 ## Task
 1. `SyncWorker.doWork()` calls `outbox.sendPending()`:
    - nothing to retry → `success` with the number sent under the key `KEY_SENT`,
-   - some items to retry → `retry()`, but on the last of `MAX_ATTEMPTS` attempts → `failure()`.
+   - some items to retry → `retry()`, but on the last of `MAX_ATTEMPTS` attempts → `failure()`. `runAttemptCount` starts at 0, so the last attempt has `runAttemptCount == MAX_ATTEMPTS - 1`.
 2. `SyncWorkerFactory`: creates `SyncWorker` with the injected `Outbox`, returns `null` for other classes.
 3. `SyncScheduler.syncRequest()`: only with network, exponential backoff starting at 30 s.
 4. `SyncScheduler.schedule()`: unique work `UNIQUE_NAME`; when it is already waiting, a second call changes nothing.

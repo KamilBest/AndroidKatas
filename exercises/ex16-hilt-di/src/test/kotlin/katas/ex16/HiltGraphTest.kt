@@ -22,6 +22,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 // GIVEN: do not change
 
@@ -65,5 +66,11 @@ class HiltGraphTest {
 
     @Test fun `test module replaces the api`() = runBlocking {
         assertEquals(listOf("Apap", "Zyrtec"), repositoryA.all())
+    }
+
+    @Test fun `view model is a Hilt view model with an injectable constructor`() {
+        // Hilt generates this class only for a ViewModel marked with @HiltViewModel.
+        Class.forName("katas.ex16.PrescriptionsViewModel_HiltModules")
+        assertTrue(PrescriptionsViewModel::class.java.constructors.single().isAnnotationPresent(Inject::class.java))
     }
 }

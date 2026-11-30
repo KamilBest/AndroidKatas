@@ -3,7 +3,7 @@
 **Difficulty:** medium · **Time:** 40 min · **Category:** Data · network repository · **Type:** implement
 
 ## Goal
-Write a repository that only talks to the network (no database): it maps DTOs to the domain, turns exceptions into domain errors, caches results and never sends the same request three times at once. `PharmacyApi` fakes Retrofit, so tests are plain JVM.
+Write a repository that only talks to the network (no database): it maps DTOs to the domain, turns exceptions into domain errors, caches results and sends only one request when several callers ask for the same pharmacy at once. `PharmacyApi` fakes Retrofit, so tests are plain JVM.
 
 A "Pharmacy details" screen loads its data straight from the network. Between the API and the screen sits a repository that:
 - turns the API model (opening hours as text, `"08:00-20:00"`) into the app model (two times),
@@ -16,11 +16,11 @@ A "Pharmacy details" screen loads its data straight from the network. Between th
 - **Small steps:** `StepsTest.kt` tests single building blocks, start there: `./gradlew :ex17-api-repository:test --tests '*StepsTest'`
 
 ## Task
-1. `PharmacyDto.toDomain()`: `"08:00-20:00"` → `opensAt`, `closesAt`. Missing hours or a strange format → both `null`.
+1. `PharmacyDto.toDomain()`: `"08:00-20:00"` → `opensAt`, `closesAt`. Spaces around the dash are fine (`"07:30 - 22:00"`). Missing hours or a strange format → both `null`.
 2. `pharmacy(id)` returns an `Outcome`:
-   - success → `Success(Pharmacy)`,
-   - `IOException` → `Offline`, `HttpError(404)` → `NotFound`, other `HttpError` → `Server`.
-3. Keep a successful result in memory for `ttl` (measured with `Clock`). Don't cache errors.
+   - success → `Outcome.Success(pharmacy)`,
+   - `IOException` → `Failure(Offline)`, `HttpError(404)` → `Failure(NotFound)`, other `HttpError` → `Failure(Server)`.
+3. Keep a successful result in memory for `ttl` (measured with `Clock`); an entry exactly `ttl` old is stale. Don't cache errors.
 4. Several calls for the same `id` at the same time make **one** API request.
 
 **Extra (optional):** add `invalidate(id)` and describe how this cache differs from the HTTP cache in OkHttp.

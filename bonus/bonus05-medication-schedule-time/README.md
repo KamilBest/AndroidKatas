@@ -19,7 +19,7 @@ You write functions that list the doses in a date range, find the next dose and 
    - `EveryNHours`: from `firstDose` on `startDate`, every `n` h,
    - `Weekly`: on the chosen weekdays at the given time,
    - nothing before `startDate` and after `endDate`.
-2. `nextDose(plan, now)`: the first dose after `now` (search at most 8 days), or `null`.
+2. `nextDose(plan, now)`: the first dose strictly after `now` (search at most 8 days), or `null`.
 3. `missedDoses(plan, taken, now, grace)`: today's (local) doses whose time + `grace` < `now` and that are not in `taken`.
 
 Test dates: 2026-03-29 (02:00 → 03:00), 2026-10-25 (03:00 → 02:00), `Europe/Warsaw`.

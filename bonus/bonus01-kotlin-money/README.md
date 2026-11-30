@@ -14,11 +14,11 @@ Example: 100.00 zł split into 3 gives `[33.34, 33.33, 33.33]`, which adds up to
 
 ## Task
 The amount is stored in grosze (`Long`): 12.34 zł = `1234`.
-1. `Money.of("12.34")`, `of("-0.5")`, `of("7")`: parse text. A wrong format or more than 2 digits after the dot → `IllegalArgumentException`.
+1. `Money.of("12.34")`, `of("-0.5")`, `of("7")`: parse text: an optional minus, digits, and optionally a dot with 1–2 digits. Anything else (`"1.234"`, `"1,50"`, `"1."`, `"abc"`, `""`) → `IllegalArgumentException`.
 2. Operators `+`, `-`, `* Int`, unary `-`, `<`/`>`. Overflow → `ArithmeticException`.
-3. `percent(BigDecimal)`: a percentage of the amount, rounded `HALF_EVEN` to a grosz.
-4. `split(n)`: split into `n` instalments, extra grosze go to the first ones: 100.00 / 3 → [33.34, 33.33, 33.33].
-5. `allocate(ratios)`: split by ratio, for example [70, 30]; the parts always add up to the amount.
+3. `percent(BigDecimal("3"))`: 3% of the amount, rounded `HALF_EVEN` to a grosz.
+4. `split(n)`: split into `n` instalments, extra grosze go to the first ones: 100.00 / 3 → [33.34, 33.33, 33.33]. `n` ≤ 0 → `IllegalArgumentException`.
+5. `allocate(ratios)`: split by ratio, for example [70, 30]; the parts always add up to the amount. An empty list → `IllegalArgumentException`.
 6. `toString()` → `"12.34 PLN"`, `"-0.50 PLN"`.
 
 **Extra (optional):** make `split` and `allocate` share one function that hands out the remainder, and explain in a comment why the parts always add up to the amount.

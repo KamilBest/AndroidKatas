@@ -11,6 +11,7 @@ class IdiomsTest {
         assertEquals(Grosze(1349), Grosze(1250) + Grosze(99))
         assertEquals("13,49 zł", Grosze(1349).toString())
         assertEquals("0,05 zł", Grosze(5).toString())
+        assertEquals("-1,50 zł", Grosze(-150).toString())
         assertTrue(Grosze(5) < Grosze(7))
         assertEquals(Grosze(7), listOf(Grosze(5), Grosze(7), Grosze(1)).maxBy { it.value })
     }

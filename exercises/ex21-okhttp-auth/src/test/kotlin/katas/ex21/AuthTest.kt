@@ -98,6 +98,13 @@ class AuthTest {
         assertEquals(1, server.requestCount)
     }
 
+    @Test fun `without a stored token the request goes without authorization`() {
+        store.clear()
+        assertEquals(401, get("/claims").first)
+        assertNull(server.takeRequest().getHeader("Authorization"))
+        assertEquals(0, refreshCalls.get())
+    }
+
     @Test fun `still 401 after refresh does not loop`() {
         refreshResult = Tokens("still-bad", "r2")
         assertEquals(401, get("/claims").first)

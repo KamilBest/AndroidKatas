@@ -13,7 +13,7 @@ The hard case: 5 requests get `401` at the same time. A naive version refreshes 
 - **Run:** `./gradlew :ex21-okhttp-auth:test`
 
 ## Task
-1. `AuthInterceptor`: adds `Authorization: Bearer <access>`. A request with the header `No-Auth: true` goes without a token, and the `No-Auth` header itself is removed.
+1. `AuthInterceptor`: adds `Authorization: Bearer <access>`. A request with the header `No-Auth: true` goes without a token, and the `No-Auth` header itself is removed. With no tokens in `TokenStore`, the request goes without `Authorization` (and a `401` then ends without a refresh).
 2. `TokenAuthenticator.authenticate(route, response)`:
    - the request was already retried (`response.priorResponse != null`) → `null`,
    - the token in the request ≠ the current one in `TokenStore` → someone already refreshed: retry with the current token,

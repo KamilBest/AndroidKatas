@@ -14,11 +14,11 @@ You write the repository that connects both sides: mappers between the API, data
 - **Small steps:** `StepsTest.kt` tests single building blocks, start there: `./gradlew :ex19-offline-first-repository:test --tests '*StepsTest'`
 
 ## Task
-1. Mappers: `ClaimDto.toEntity()` (amount `"123.45"` → grosze) and `ClaimEntity.toDomain()` (unknown status → `UNKNOWN`).
+1. Mappers: `ClaimDto.toEntity()` (amount `"123.45"` → grosze) and `ClaimEntity.toDomain()` (the status text in any letter case, `"approved"` → `APPROVED`; an unknown status → `UNKNOWN`).
 2. `observeClaims()`: data from the DAO mapped to the domain.
 3. `refresh(force = false)`:
-   - the last sync is younger than `maxAge` and no `force` → `Skipped`, no network,
-   - otherwise fetch, replace the data in the database, save the time → `Updated(count)`,
+   - the last sync is younger than `maxAge` (exactly `maxAge` counts as old) and no `force` → `Skipped`, no network,
+   - otherwise fetch, replace the data in the database, save the sync time (`clock.instant()`) → `Updated(count)`,
    - error → `Failed(Network)` for `IOException`, `Failed(Unknown)` for the rest; the database stays unchanged.
 4. Three `refresh()` calls at the same time make **one** request; the others get `Skipped`.
 

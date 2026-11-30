@@ -56,6 +56,16 @@ class MinesweeperTest {
         assertEquals(game, game.toggleFlag(Pos(1, 1)).toggleFlag(Pos(1, 1)))
     }
 
+    @Test fun `losing shows every mine`() {
+        val twoMines = Game(width = 3, height = 1, mines = setOf(Pos(0, 0), Pos(2, 0)))
+        assertEquals("*#*", twoMines.reveal(Pos(0, 0)).render())
+    }
+
+    @Test fun `a revealed cell cannot be flagged`() {
+        val opened = game.reveal(Pos(2, 0))
+        assertEquals(opened, opened.toggleFlag(Pos(2, 0)))
+    }
+
     @Test fun `revealing outside the board is a no-op`() {
         assertSame(game, game.reveal(Pos(-1, 0)))
         assertSame(game, game.reveal(Pos(4, 0)))

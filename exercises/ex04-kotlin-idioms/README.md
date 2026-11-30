@@ -5,9 +5,9 @@
 ## Goal
 Implement six small Kotlin features: a value class, delegation, variance, `reified`, `equals`/`hashCode` and `lazy`. Each takes a few lines.
 
-Six small, independent exercises in one file. Each shows a Kotlin feature you use every day:
+Each one shows a Kotlin feature you use every day:
 - `Grosze` wraps an amount in grosze, so it can't be mixed up with other numbers: `Grosze(1349)` prints `"13,49 zł"`.
-- `CountingSet` works like a normal set, but also counts how many times something was added.
+- `CountingSet` works like a normal set, but also counts every add attempt, duplicates and each element of `addAll` included: `add("a")`, `add("a")`, `addAll(listOf("b", "c"))` gives 4.
 - `Box` and `Sink` show when a generic type can stand in for another (a box of `String` used as a box of `Any`).
 - `firstOfType<T>()` finds the first element of a type: `listOf(1, "a", 2.0).firstOfType<String>()` is `"a"`.
 - `PatientKey` treats `"Jan Kowalski"` and `"JANKOWALSKI"` as the same key, also inside a `HashSet`.
@@ -17,7 +17,7 @@ Six small, independent exercises in one file. Each shows a Kotlin feature you us
 - **Run:** `./gradlew :ex04-kotlin-idioms:test`
 
 ## Task
-1. `Grosze`: a `value class` with `+`, comparisons and `toString()` → `"13,49 zł"`.
+1. `Grosze`: a `value class` with `+`, comparisons and `toString()` → `"13,49 zł"` (and `"-1,50 zł"` for `Grosze(-150)`).
 2. `CountingSet<T>`: a `MutableSet<T>` built with delegation (`by`) that counts add attempts.
 3. `Box<T>` can be assigned to `Box<Any>`, and `Sink<Any>` to `Sink<String>`.
 4. `inline fun <reified T> List<*>.firstOfType(): T?`

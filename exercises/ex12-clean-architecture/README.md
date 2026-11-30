@@ -16,15 +16,15 @@ The code is split into layers: `domain` (business rules) and `data` (API models)
 - **Small steps:** `StepsTest.kt` tests single building blocks, start there: `./gradlew :ex12-clean-architecture:test --tests '*StepsTest'`
 
 ## Task
-1. `ArchitectureTest` is red. Fix the violation: the domain imports something from `data`.
+1. `ArchitectureTest` is red, because `domain/BenefitNames.kt` imports names from `data`. Move the names into the domain and remove the import. Keep the same texts (`Dentistry`, `Physiotherapy`, `Glasses`): the `formatLimits` test checks them.
 2. `SubmitReimbursementUseCase`, checking in this order:
    - invoice from the future → `InvoiceInFuture`,
    - older than 90 days → `InvoiceTooOld` (exactly 90 days is OK),
    - the benefit is not on the policy → `NotCovered`,
    - this year's limit is used up → `LimitExhausted`,
    - otherwise `Accepted(min(amount, remaining))` and `usage.record(...)`.
-   Compute "today" from `Clock` in the `Europe/Warsaw` time zone.
-3. `InvoiceDto.toDomain()` in the `data` layer.
+   Compute "today" from `Clock` in the `Europe/Warsaw` time zone. "This year" is the current year in Warsaw, not the year on the invoice.
+3. `InvoiceDto.toDomain()` in the `data` layer: `number` → `id`, `"physio"` → `PHYSIO`, `"123.45"` → `12345`, an ISO date (`"2026-01-31"`) → `LocalDate`.
 
 **Extra (optional):** add `GetRemainingLimitsUseCase` (limit minus usage per benefit) with your own test.
 

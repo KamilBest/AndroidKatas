@@ -14,12 +14,12 @@ Example test: type `123,45`, pick "Drugs", type a description, click "Submit cla
 
 ## Task
 The form:
-- **Amount** (`testTag("amount")`): accepts `123,45` and `123.45`, range 0,01–10 000 zł; the error "Enter an amount from 0,01 to 10 000 zł" appears only after a wrong value is typed.
+- **Amount** (`testTag("amount")`): accepts `123,45` and `123.45`, range 0,01–10 000 zł with at most 2 decimal places; the error "Enter an amount from 0,01 to 10 000 zł" appears only after a wrong value is typed.
 - **Description** (`testTag("description")`): max 200 characters (longer text is cut), counter `"N/200"`.
 - Category: chips "Doctor", "Drugs", "Rehab" (one of them).
 - **"Submit claim"** is enabled when the amount is valid, a category is selected and the description is not empty → `onSubmit(ClaimDraft)`.
 
-Write at least 7 tests: initial state, amount error and its disappearance, comma (`"123,45"` → `12345`), amount boundaries, description counter and cutting, exact data in `onSubmit` (description after `trim()`).
+Write at least 7 tests: initial state, amount error and its disappearance, comma (`"123,45"` → `12345`), amount boundaries (0,01 and 10 000 are valid, 0 and 10 000,01 are not), description counter and cutting, exact data in `onSubmit` (description after `trim()`).
 
 **Extra (optional):** write all tests through a Robot, and the amount boundaries as one loop over (value, expected result) pairs.
 
