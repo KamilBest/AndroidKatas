@@ -5,6 +5,10 @@
 ## Goal
 Write UI tests for a ready refund claim form.
 
+The form is ready and you write the tests. `ClaimForm` is a Compose form for a refund claim: an amount, a description, a category, and a submit button that is enabled only when the form is valid. Your tests type into fields, click, and check what is shown and what is sent. They run on the JVM with Robolectric.
+
+Example test: type `123,45`, pick "Drugs", type a description, click "Submit claim": `onSubmit` gets an amount of `12345` grosze.
+
 - **File:** `ClaimFormTest.kt` (the form in `ClaimForm.kt` is ready, don't change it)
 - **Run:** `./gradlew :ex26-compose-write-ui-tests:testDebugUnitTest`
 
@@ -25,3 +29,32 @@ Write at least 7 tests: initial state, amount error and its disappearance, comma
 - To test a callback, capture its value in a `var` (`onSubmit = { submitted = it }`).
 - The test rule waits for Compose to be idle by itself, so you never need `Thread.sleep`.
 - A Robot (page object) hides the "how" behind methods like `enterAmount(...)`, so tests read like scenarios.
+
+## Reference
+Syntax you will likely need. The examples use other data than the task, so they show the API, not the solution.
+
+```kotlin
+@get:Rule
+val rule = createComposeRule()
+
+@Test
+fun `saves the typed name`() {
+    var saved: String? = null
+    rule.setContent { NameForm(onSave = { saved = it }) }
+
+    rule.onNodeWithTag("name").performTextInput("Ala")
+    rule.onNodeWithText("Too short").assertDoesNotExist()
+    rule.onNodeWithText("Save").assertIsEnabled().performClick()
+
+    assertEquals("Ala", saved)
+}
+
+rule.onNodeWithTag("name").performTextReplacement("Ola")   // replaces the whole text
+rule.onNodeWithTag("name").performTextClearance()
+rule.onNodeWithText("Save").assertIsNotEnabled()
+rule.onNodeWithTag("counter").assertTextContains("3/20")
+rule.onNodeWithText("Error", substring = true).assertExists()
+```
+
+- [Android: testing your Compose layout](https://developer.android.com/develop/ui/compose/testing)
+- [Android: Compose testing cheatsheet](https://developer.android.com/develop/ui/compose/testing/testing-cheatsheet)

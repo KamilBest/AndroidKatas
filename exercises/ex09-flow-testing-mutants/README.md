@@ -5,6 +5,12 @@
 ## Goal
 Write tests for a heart rate monitor that are good enough to catch 11 hidden bugs (mutants).
 
+This time the code is ready and you write the tests. `VitalsMonitor` reads heart rate values as a `Flow` and emits alerts (`HIGH`, `LOW`) and a running average. Your tests should describe these rules so precisely that any small change in the code makes at least one test fail.
+
+To check that, the build has 11 copies of the code, each with one small bug (a *mutant*), for example `>` changed to `>=`. `mutationTest` runs your tests against each copy. A copy where all your tests still pass has "survived", which means your tests missed that bug.
+
+Example rule: readings `121, 121, 121` produce one `HIGH` alert.
+
 - **File:** `VitalsMonitorTest.kt` (the code in `VitalsMonitor.kt` is ready, don't change it)
 - **Run:** `./gradlew :ex09-flow-testing-mutants:test`, then `:mutationTest` (target 11/11)
 
@@ -24,3 +30,28 @@ A mutant "survived" = your tests did not notice the bug. Don't look into `src/mu
 - Boundary values: test on the threshold and next to it (120/121, 39/40, 19/20, 250/251).
 - Each "only after …" rule needs a test with two streaks.
 - `toList()` is enough for finite flows; Turbine (`test { awaitItem(); awaitComplete() }`) helps with timing and flows that never end.
+
+## Reference
+Syntax you will likely need. The examples use other data than the task, so they show the API, not the solution.
+
+```kotlin
+@Test
+fun `doubles every value`() = runTest {
+    val result = flowOf(1, 2, 3).map { it * 2 }.toList()
+    assertEquals(listOf(2, 4, 6), result)
+}
+
+// Turbine: step by step, and fails on unexpected events
+@Test
+fun `emits two values and completes`() = runTest {
+    flowOf(1, 2).test {
+        assertEquals(1, awaitItem())
+        assertEquals(2, awaitItem())
+        awaitComplete()
+    }
+}
+```
+
+- [Turbine (README with examples)](https://github.com/cashapp/turbine)
+- [Android: testing flows](https://developer.android.com/kotlin/flow/test)
+- [kotlin.test API](https://kotlinlang.org/api/core/kotlin-test/)

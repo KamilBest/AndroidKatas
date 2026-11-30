@@ -5,6 +5,10 @@
 ## Goal
 Review a colleague's pull request: find the problems, rank them and explain each one.
 
+A colleague opened a pull request with a new feature in 4 files. It compiles and the happy path works, but it has many problems: security and privacy, memory leaks, coroutines, UI state, Compose and error handling.
+
+Your job is the reviewer's job: find the problems, decide how serious each one is, and explain each so the author knows what to change and why. You don't have to fix the code.
+
 - **Read:** `PR_DESCRIPTION.md` and the 4 files in `src/main/kotlin/katas/ex31/`
 - **Output:** `REVIEW.md` in the module folder
 
@@ -23,3 +27,10 @@ Tone: specific, with reasons, no sarcasm.
 - Priorities: `blocker` (data leak, crash, data loss), `major` (memory leak, wrong thread), `minor` (readability, missing test), `nit` (cosmetics).
 - Health data and tokens are sensitive: no personal data in logs, no tokens in plain `SharedPreferences`.
 - Write about the code, not the person ("this line logs the PESEL"), and mention what is good.
+
+## Reference
+No code to write here: you read and judge.
+
+- [Google: how to do a code review](https://google.github.io/eng-practices/review/reviewer/)
+- [Android: security best practices](https://developer.android.com/privacy-and-security/security-tips)
+- [Android: Compose side-effects](https://developer.android.com/develop/ui/compose/side-effects)
