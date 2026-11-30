@@ -21,8 +21,6 @@ A cache with a given `capacity`:
 - `keysInOrder()` returns keys from the oldest to the newest,
 - capacity 0 stores nothing.
 
-Before you code, write your approach and its complexity in a comment.
-
 **Extra (optional):** make a thread-safe version and explain why `ConcurrentHashMap` alone is not enough.
 
 ## Background
