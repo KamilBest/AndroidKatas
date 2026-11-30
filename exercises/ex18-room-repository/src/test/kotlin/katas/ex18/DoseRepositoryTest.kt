@@ -31,6 +31,7 @@ class FakeDoseDao : DoseDao {
     }
 }
 
+/** A clock the test can move forward by changing [now]. */
 class MutableClock(var now: Instant) : Clock() {
     override fun getZone(): ZoneId = ZoneOffset.UTC
     override fun withZone(zone: ZoneId?): Clock = this
@@ -49,18 +50,18 @@ class DoseRepositoryTest {
     private fun entity(id: String, local: String, takenAtLocal: String? = null) =
         DoseEntity(id, "Ibuprom", 200, at(local), takenAtLocal?.let(::at))
 
-    @Test fun `queries today in patient zone`() = runTest {
+    @Test fun `todayDoses asks the DAO for today in the patient time zone`() = runTest {
         repo.todayDoses().first()
         assertEquals(at("2026-06-01T00:00") to at("2026-06-02T00:00"), dao.queries.single())
     }
 
-    @Test fun `maps entities to domain with status`() = runTest {
+    @Test fun `todayDoses maps rows to doses with their status and skips other days`() = runTest {
         dao.table.value = listOf(
             entity("taken", "2026-06-01T07:00", takenAtLocal = "2026-06-01T07:05"),
-            entity("missed", "2026-06-01T08:30"),      // 10:00 - 08:30 > 1 h
+            entity("missed", "2026-06-01T08:30"),      // 1.5 h late, more than missedAfter (1 h)
             entity("pending", "2026-06-01T09:30"),     // still inside the 1 h window
-            entity("later", "2026-06-01T20:00"),
-            entity("tomorrow", "2026-06-02T08:00"),
+            entity("later", "2026-06-01T20:00"),       // planned for later today
+            entity("tomorrow", "2026-06-02T08:00"),    // not today, so not in the list
         )
         assertEquals(
             listOf(
@@ -73,20 +74,26 @@ class DoseRepositoryTest {
         )
     }
 
-    @Test fun `take marks dose and second take reports already taken`() = runTest {
+    @Test fun `take marks the dose as taken now, and a second take gives AlreadyTaken`() = runTest {
         dao.table.value = listOf(entity("d1", "2026-06-01T09:30"))
         assertEquals(TakeResult.Taken, repo.take("d1"))
         assertEquals(clock.now, dao.table.value.single().takenAt)
         assertEquals(TakeResult.AlreadyTaken, repo.take("d1"))
     }
 
-    @Test fun `pending count updates after take and skips duplicates`() = runTest {
+    @Test fun `a day without doses gives an empty list and a count of 0`() = runTest {
+        dao.table.value = listOf(entity("tomorrow", "2026-06-02T08:00"))
+        assertEquals(emptyList(), repo.todayDoses().first())
+        assertEquals(0, repo.pendingCount().first())
+    }
+
+    @Test fun `pendingCount changes after take and doesn't emit when the count stays the same`() = runTest {
         dao.table.value = listOf(entity("d1", "2026-06-01T09:30"), entity("d2", "2026-06-01T20:00"))
         repo.pendingCount().test {
             assertEquals(2, awaitItem())
             repo.take("d1")
             assertEquals(1, awaitItem())
-            dao.table.value = dao.table.value + entity("other-day", "2026-06-03T08:00")
+            dao.table.value = dao.table.value + entity("other-day", "2026-06-03T08:00") // the table changes, the count doesn't
             expectNoEvents()
         }
     }

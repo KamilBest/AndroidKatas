@@ -14,12 +14,14 @@ import java.time.ZoneOffset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+/** A "table" in a MutableStateFlow: observeAll emits again after every replaceAll, like Room. */
 class FakeDao : ClaimsDao {
     val table = MutableStateFlow<List<ClaimEntity>>(emptyList())
     override fun observeAll() = table
     override suspend fun replaceAll(claims: List<ClaimEntity>) { table.value = claims }
 }
 
+/** Takes 200 ms (virtual time), counts calls, and returns [response] or throws [error]. */
 class FakeApi : ClaimsApi {
     var response: List<ClaimDto> = emptyList()
     var error: Exception? = null
@@ -54,7 +56,7 @@ class OfflineFirstClaimsRepositoryTest {
 
     private val dto = ClaimDto("1", "Visit", "123.45", "approved")
 
-    @Test fun `refresh writes to db and ui observes db`() = runTest {
+    @Test fun `refresh writes to the database and the UI sees it through observeClaims`() = runTest {
         api.response = listOf(dto)
         repo.observeClaims().test {
             assertEquals(emptyList(), awaitItem())
@@ -64,20 +66,20 @@ class OfflineFirstClaimsRepositoryTest {
         assertEquals(clock.now, meta.last)
     }
 
-    @Test fun `fresh cache skips network unless forced`() = runTest {
-        meta.last = clock.now.minus(Duration.ofMinutes(14))
+    @Test fun `fresh data skips the network unless the refresh is forced`() = runTest {
+        meta.last = clock.now.minus(Duration.ofMinutes(14)) // younger than maxAge (15 min)
         assertEquals(RefreshResult.Skipped, repo.refresh())
         assertEquals(0, api.calls)
         assertEquals(RefreshResult.Updated(0), repo.refresh(force = true))
         assertEquals(1, api.calls)
     }
 
-    @Test fun `stale cache refreshes`() = runTest {
+    @Test fun `data exactly maxAge old is refreshed`() = runTest {
         meta.last = clock.now.minus(Duration.ofMinutes(15))
         assertEquals(RefreshResult.Updated(0), repo.refresh())
     }
 
-    @Test fun `errors are mapped and db is untouched`() = runTest {
+    @Test fun `errors become domain errors and the database keeps the old data`() = runTest {
         dao.table.value = listOf(ClaimEntity("old", "Old", 1, "paid"))
         val cases = mapOf(
             IOException("offline") to DataError.Network,
@@ -90,7 +92,7 @@ class OfflineFirstClaimsRepositoryTest {
         assertEquals("old", dao.table.value.single().id)
     }
 
-    @Test fun `concurrent refreshes hit network once`() = runTest {
+    @Test fun `three refreshes at the same time call the network once`() = runTest {
         api.response = listOf(dto)
         val results = List(3) { async { repo.refresh() } }.awaitAll()
         assertEquals(1, api.calls)

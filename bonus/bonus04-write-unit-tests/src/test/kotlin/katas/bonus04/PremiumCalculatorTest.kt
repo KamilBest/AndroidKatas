@@ -5,9 +5,11 @@ import kotlin.test.assertEquals
 
 class PremiumCalculatorTest {
 
+    // Always use premiumCalculator(): mutationTest makes it return the buggy copies.
     private val calculator = premiumCalculator()
 
-    @Test fun `basic plan for a 30 year old`() {
+    // An example: one rule, the expected value computed by hand in the comment.
+    @Test fun `basic plan for a 30 year old costs the base price`() {
         // 50 zł × 1.0 = 50.00 zł
         assertEquals(50_00, calculator.quote(Plan.BASIC, Applicant(age = 30)))
     }

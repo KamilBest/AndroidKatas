@@ -1,6 +1,6 @@
 package katas.ex04
 
-// 1. value class: an amount in grosze. +, comparisons and equality must work.
+// Step 1: make this a value class. Implement +, the comparison and toString; equality comes from the value class.
 class Grosze(val value: Long) {
     operator fun plus(other: Grosze): Grosze = TODO()
     operator fun compareTo(other: Grosze): Int = TODO()
@@ -8,26 +8,26 @@ class Grosze(val value: Long) {
     override fun toString(): String = TODO()
 }
 
-// 2. implement with delegation: class CountingSet<T>(...) : MutableSet<T> by ...
+// Step 2: implement MutableSet<T> with delegation: class CountingSet<T>(...) : MutableSet<T> by ...
 class CountingSet<T> {
     var addAttempts: Int = 0
         private set
 }
 
-// 3. add variance modifiers
+// Step 3: add a variance modifier (out or in) to T in Box and in Sink.
 class Box<T>(val value: T)
 class Sink<T> {
     val received = mutableListOf<Any?>()
     fun put(item: T) { received += item }
 }
 
-// 4.
+// Step 4: change this into an inline function with a reified type parameter T that returns T?.
 fun List<*>.firstOfType(): Nothing = TODO("make this an inline fun <reified T>")
 
-// 5. a regular class, not a data class
+// Step 5: keep it a regular class (not a data class) and override equals and hashCode.
 class PatientKey(val pesel: String)
 
-// 6.
+// Step 6: compute summary lazily, on the first read only.
 class Report(private val factory: () -> String) {
     val summary: String get() = TODO("lazy")
 }

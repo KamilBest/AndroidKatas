@@ -10,8 +10,6 @@ import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.util.UUID
 
-// TODO: list the hidden dependencies here and what they break.
-
 data class BookingRequest(val id: String, val patientId: String, val slot: LocalDateTime)
 
 sealed interface BookingResult {

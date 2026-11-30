@@ -22,8 +22,9 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
-// GIVEN: do not change
+// GIVEN: do not change. It refers to ApiModule and @IoDispatcher, so it compiles only after steps 1 and 2.
 
 class FakePrescriptionApi : PrescriptionApi {
     override suspend fun prescriptions() = listOf("Zyrtec", "Apap")
@@ -46,24 +47,30 @@ class HiltGraphTest {
     @Inject lateinit var repositoryA: PrescriptionsRepository
     @Inject lateinit var repositoryB: PrescriptionsRepository
     @Inject @IoDispatcher lateinit var io: CoroutineDispatcher
-    @Inject lateinit var formatters: Provider<HeaderFormatter>
+    @Inject lateinit var formatters: Provider<HeaderFormatter> // a Provider asks Hilt for a new instance on each get()
 
     @Before fun setUp() = hilt.inject()
 
-    @Test fun `repository is bound to default implementation as singleton`() {
+    @Test fun `PrescriptionsRepository is a singleton DefaultPrescriptionsRepository`() {
         assertSame(repositoryA, repositoryB)
         assertEquals(DefaultPrescriptionsRepository::class, repositoryA::class)
     }
 
-    @Test fun `io dispatcher is provided with qualifier`() {
+    @Test fun `the IoDispatcher qualifier gives the IO dispatcher`() {
         assertSame(Dispatchers.IO, io)
     }
 
-    @Test fun `formatter is unscoped`() {
+    @Test fun `HeaderFormatter is unscoped, so each injection gets a new instance`() {
         assertNotSame(formatters.get(), formatters.get())
     }
 
-    @Test fun `test module replaces the api`() = runBlocking {
-        assertEquals(listOf("Apap", "Zyrtec"), repositoryA.all())
+    @Test fun `the test module replaces the real API with the fake`() = runBlocking {
+        assertEquals(listOf("Apap", "Zyrtec"), repositoryA.all()) // the fake data, sorted by the repository
+    }
+
+    @Test fun `view model is a Hilt view model with an injectable constructor`() {
+        // Hilt generates this class only for a ViewModel marked with @HiltViewModel.
+        Class.forName("katas.ex16.PrescriptionsViewModel_HiltModules")
+        assertTrue(PrescriptionsViewModel::class.java.constructors.single().isAnnotationPresent(Inject::class.java))
     }
 }

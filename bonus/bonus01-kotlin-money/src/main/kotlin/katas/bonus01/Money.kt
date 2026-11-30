@@ -9,11 +9,11 @@ import java.math.BigDecimal
 @JvmInline
 value class Money private constructor(val minor: Long) : Comparable<Money> {
 
-    operator fun plus(other: Money): Money = Money(this.minor.plus(other.minor))
-    operator fun minus(other: Money): Money = Money(this.minor.minus(other.minor))
-    operator fun times(factor: Int): Money =Money(this.minor.times(factor))
-    operator fun unaryMinus(): Money = Money(this.minor.times(-1))
-    override fun compareTo(other: Money): Int = this.minor.compareTo(other.minor)
+    operator fun plus(other: Money): Money = TODO()
+    operator fun minus(other: Money): Money = TODO()
+    operator fun times(factor: Int): Money = TODO()
+    operator fun unaryMinus(): Money = TODO()
+    override fun compareTo(other: Money): Int = TODO()
 
     /** A percent of the amount, e.g. `percent(BigDecimal("3"))` = 3%. Rounded HALF_EVEN to a grosz. */
     fun percent(percent: BigDecimal): Money = TODO()
@@ -29,6 +29,6 @@ value class Money private constructor(val minor: Long) : Comparable<Money> {
     companion object {
         val ZERO: Money = Money(0)
         fun ofMinor(minor: Long): Money = Money(minor)
-        fun of(amount: String): Money = Money(BigDecimal(amount).longValueExact())
+        fun of(amount: String): Money = TODO()
     }
 }

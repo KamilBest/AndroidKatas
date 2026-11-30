@@ -3,53 +3,78 @@
 **Difficulty:** medium · **Time:** 60 min · **Category:** Testing · unit tests and mutation testing · **Type:** write tests
 
 ## Goal
-Write tests for an insurance premium calculator that catch 13 hidden bugs (mutants).
+Write unit tests for an insurance premium calculator that are good enough to catch 13 hidden bugs.
 
-The calculator is ready and you write the tests. `PremiumCalculator` computes a monthly or yearly insurance price from the plan, the age, smoking, family members and years with the company (the rules are in the table below). Your tests should catch any small change to these rules.
+The calculator is ready and works; you only write tests. `PremiumCalculator` computes the price of health insurance for a month or a year from the plan, the applicant's age, smoking, the number of family members and the years with the company. The rules are in the table below.
 
-13 copies of the calculator each have one small bug (a *mutant*). `mutationTest` shows which of them your tests miss.
+How do you know your tests are good? There are 13 copies of the calculator, each with one small bug (a *mutant*), for example a boundary moved by one year. The `mutationTest` task runs your tests against each copy. A good test suite fails on every one of them ("kills the mutant").
 
-Example: plan STANDARD, age 30, nothing else gives 90.00 zł a month, which is `9000` grosze.
+Example: plan STANDARD for a 30-year-old with nothing else costs 90.00 zł a month, so `quote` returns `9000` (grosze).
 
-- **File:** `PremiumCalculatorTest.kt` (the calculator is ready, don't change it)
-- **Run:** `./gradlew :bonus04-write-unit-tests:mutationTest` (target 13/13)
+- **Code to test (ready, don't change it):** `src/main/kotlin/katas/bonus04/PremiumCalculator.kt`
+- **Your tests:** `src/test/kotlin/katas/bonus04/PremiumCalculatorTest.kt`. One example test is already there.
+- **Run your tests:** `./gradlew :bonus04-write-unit-tests:test`
+- **Check them against the bugs:** `./gradlew :bonus04-write-unit-tests:mutationTest`. The goal is 13 of 13 mutants killed.
 
 ## Task
+
+### The rules
+`quote(plan, applicant, billing)` returns the premium in grosze (1 zł = 100 grosze).
+
 | Rule | Value |
 |---|---|
-| Base price / month | BASIC 50 zł, STANDARD 90 zł, PREMIUM 150 zł |
-| Age | < 18 → exception · 18–25 ×0.8 · 26–45 ×1.0 · 46–60 ×1.4 · 61+ ×2.0 |
-| Smoker | ×1.25 (holder's premium) |
-| Family member | +40% of the base price per person, max 4 people; a negative number → exception |
-| Loyalty | 3–4 years −5%, 5+ years −10% (of the total) |
-| Yearly | 12 × monthly × 0.95 |
-| Rounding | to a grosz, `HALF_UP`, only at the end |
+| Base price per month | BASIC 50 zł, STANDARD 90 zł, PREMIUM 150 zł |
+| Age of the holder | under 18 → `IllegalArgumentException` · 18–25 → × 0.8 · 26–45 → × 1.0 · 46–60 → × 1.4 · 61 and more → × 2.0 |
+| Smoker | the holder's part × 1.25 |
+| Family members (`dependents`) | + 40% of the **base price** for each person, counted for at most 4 people; a negative number → `IllegalArgumentException` |
+| Loyalty (`loyaltyYears`) | 3–4 years → −5%, 5 or more years → −10%, from the **whole** monthly amount (holder and family) |
+| Yearly billing (`Billing.ANNUAL`) | 12 × the monthly amount × 0.95 |
+| Rounding | to a whole grosz, `HALF_UP`, only once at the end |
 
-SUT: `premiumCalculator()`, result in grosze.
+So the monthly amount is: `(base × age factor × smoker factor + base × 0.40 × family members) × (1 − loyalty discount)`.
 
-**Extra (optional):** at most 12 tests, with the boundaries as a parameterized test.
+### Steps
+1. **Create the calculator with `premiumCalculator()`** (it is already in the example test). Never write `DefaultPremiumCalculator()` in a test: `mutationTest` makes `premiumCalculator()` return a buggy copy, and a test that creates the class directly would always test the correct one.
+2. **Write one test per rule.** For each row of the table, write a test that would fail if that rule changed. Compute the expected number yourself and write the calculation in a comment, like `// 90 zł × 1.4 = 126.00 zł`.
+3. **Test both sides of every boundary.** For age: 17 and 18, 25 and 26, 45 and 46, 60 and 61. For loyalty: 2 and 3, 4 and 5 years. For family members: 4 and 5 people. A boundary bug (`<` instead of `<=`) only shows up exactly at the boundary.
+4. **Test the error cases** with `assertFailsWith<IllegalArgumentException>`.
+5. **Test the combinations** where the order of operations matters: family members together with an age factor or smoking (the family part comes from the base price, not from the holder's price), and family members together with loyalty (the discount covers the family part too).
+6. **Test the rounding** with a case where the exact result ends in exactly half a grosz, so `HALF_UP` gives a different result than other rounding modes.
+7. **Run `mutationTest`.** For every mutant that survives, read its name in the report, think which rule it breaks, and add a test that fails for it.
+
+Give each test a name that says which rule it checks, and keep one reason to fail per test.
+
+**Extra (optional):** kill all 13 mutants with at most 12 tests, and write the age boundaries as one parameterized test.
 
 ## Background
-- Equivalence classes: one representative test per group of inputs that behave the same.
-- Boundary values: test both sides of each boundary (17/18, 25/26…), because `<` vs `<=` bugs only show there.
-- Compute the expected result by hand and write the calculation in a comment. Copying it from the code tests nothing.
-- Mutation testing (see ex09) shows which bugs your tests would miss.
 
-## Reference
-Syntax you will likely need. The examples use other data than the task, so they show the API, not the solution.
+### Equivalence classes and boundary values
+You can't test every input, so you group inputs that the code treats the same way into *equivalence classes* (for example: ages 26–45 all have the factor 1.0) and test one representative of each class. Most bugs, however, are at the edges between classes: `age < 26` vs `age <= 26`. So for every boundary, test the last value on one side and the first value on the other.
+
+### Compute the expected value by hand
+A test that computes its expected value with the same formula as the code (or copies a number printed by the code) only checks that the code agrees with itself. Compute the value from the rules, on paper or in your head, and write the calculation in a comment. Then the test checks the rules, not the implementation.
 
 ```kotlin
 @Test
-fun `buyer under 18 is rejected`() {
-    assertFailsWith<IllegalArgumentException> { ticketPrice(age = 17) }
+fun `a 70-year-old pays double for a museum ticket`() {
+    // 20.00 zł × 2.0 = 40.00 zł = 4000 grosze
+    assertEquals(4000, ticketPrice(age = 70))
 }
 
 @Test
-fun `18 year old pays 80 percent`() {
-    // 50.00 zł * 0.8 = 40.00 zł = 4000 grosze
-    assertEquals(4000, ticketPrice(age = 18))
+fun `a negative age is rejected`() {
+    assertFailsWith<IllegalArgumentException> { ticketPrice(age = -1) }
 }
 ```
 
-- [kotlin.test API](https://kotlinlang.org/api/core/kotlin-test/)
-- [Java: RoundingMode](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/math/RoundingMode.html)
+Read more: [kotlin.test](https://kotlinlang.org/api/core/kotlin-test/), [Boundary-value analysis (Wikipedia)](https://en.wikipedia.org/wiki/Boundary-value_analysis)
+
+### Rounding `HALF_UP`
+`HALF_UP` rounds a value that is exactly in the middle away from zero: 12.5 gr → 13 gr. `HALF_DOWN` would give 12 gr and `HALF_EVEN` 12 gr too. Most inputs never land exactly on a half, so a rounding bug stays hidden unless one test is built to produce a half. Look for a combination of base price and factors that gives exactly half a grosz.
+
+Read more: [RoundingMode (Java docs)](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/math/RoundingMode.html)
+
+### Mutation testing
+Code coverage tells you which lines ran during the tests, not whether the tests would notice a mistake in them. Mutation testing checks exactly that: it makes small changes to the code (moves a boundary, changes a constant, removes a check), runs your tests against each changed version, and reports the ones that still pass. A surviving mutant means a rule that no test really pins down. Here the mutants are prepared by hand; tools like PIT do the same automatically (see ex09).
+
+Read more: [Mutation testing (Wikipedia)](https://en.wikipedia.org/wiki/Mutation_testing), [PIT mutation testing](https://pitest.org/)

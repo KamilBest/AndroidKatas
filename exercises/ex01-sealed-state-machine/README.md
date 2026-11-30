@@ -3,16 +3,19 @@
 **Difficulty:** easy · **Time:** 30 min · **Category:** Kotlin · state machine (reducer) · **Type:** implement
 
 ## Goal
-Write the state machine of a refund claim as one pure function: `(state, event) -> next state`. An event that is not allowed must never change the state.
+Write the state machine of a refund claim as one pure function: it takes the current state and an event, and returns what happens next. An event that is not allowed in the current state must never change the state.
 
-A refund claim goes through fixed steps: the patient writes it, sends it, a reviewer checks it, and it ends up paid or rejected. A state machine describes this as a list of states plus rules saying which event moves the claim from one state to the next. Events can come at the wrong time (a double click, a late message), so for every pair (state, event) the machine decides: move, or ignore and say why.
+A refund claim goes through fixed steps: the patient writes it, sends it, a reviewer checks it, and in the end it is paid or rejected. A state machine describes this as a list of states plus rules that say which event moves the claim from one state to another. Events can come at the wrong time (a double click, a late message from the server), so for every pair of state and event the machine decides: move to a new state, or ignore the event and say why.
 
-Example: in `Submitted`, `AssignReviewer("Anna")` moves the claim to `UnderReview("Anna")`. In `Submitted`, `Pay` is `Ignored("Waiting for a reviewer")` and the claim stays `Submitted`.
+Example: in `Submitted`, the event `AssignReviewer("Anna")` moves the claim to `UnderReview("Anna")`. In `Submitted`, the event `Pay` gives `Ignored("Waiting for a reviewer")` and the claim stays `Submitted`.
 
-- **File:** `ClaimMachine.kt`
+- **Code:** `src/main/kotlin/katas/ex01/ClaimMachine.kt`. The states (`ClaimState`), events (`ClaimEvent`) and results (`Transition`) are already declared there.
+- **Tests:** `src/test/kotlin/katas/ex01/ClaimMachineTest.kt`
 - **Run:** `./gradlew :ex01-sealed-state-machine:test`
 
 ## Task
+The allowed moves:
+
 ```
 Draft ─Submit→ Submitted ─AssignReviewer→ UnderReview ─Approve→ Approved ─Pay→ Paid
                                            │  ▲    └─Reject→ Rejected
@@ -20,34 +23,43 @@ Draft ─Submit→ Submitted ─AssignReviewer→ UnderReview ─Approve→ Appr
                                            ▼  │
                                          NeedsInfo
 ```
-1. `ClaimMachine.reduce(state, event)` returns `Moved(newState)` for an allowed event and `Ignored(reason)` for every other event.
-   - `NeedsInfo` keeps the reviewer. `ProvideInfo` goes back to `UnderReview` with the same reviewer.
-   - `Approve` with an amount ≤ 0 and `Reject` with a blank reason are `Ignored`.
+
+1. **Implement `ClaimMachine.reduce(state, event)`.**
+   - For every allowed move from the diagram, return `Transition.Moved(newState)`. The table in *Background* lists each state, its allowed events and the new state.
+   - For every other pair of state and event, return `Transition.Ignored(reason)` with a short reason. The tests only check that it is `Ignored`, so the exact text is up to you (the table has examples).
+   - `RequestInfo(question)` moves `UnderReview(reviewer)` to `NeedsInfo(reviewer, question)`, so the reviewer is kept. `ProvideInfo` moves `NeedsInfo` back to `UnderReview` with the same reviewer.
+   - `Approve(amount)` with an amount of 0 or less is `Ignored`. `Reject(reason)` with an empty or blank reason (only spaces) is `Ignored`.
    - `Rejected` and `Paid` are final states: they ignore every event.
-2. `ClaimState.isTerminal`: `true` only for the final states.
-3. `ClaimMachine.replay(events)`: start from `Draft`, apply all events in order and return the last state. Ignored events change nothing.
+   - The `when` over the states must have **no `else` branch**. List every state, so the compiler can tell you when a new state is missing (see *Exhaustive `when`* below).
+2. **Implement `ClaimState.isTerminal`.** It is `true` for `Rejected` and `Paid`, and `false` for every other state.
+3. **Implement `ClaimMachine.replay(events)`.** Start from `Draft`, apply the events one by one with `reduce`, and return the state after the last one. An ignored event leaves the state as it was. With no events the result is `Draft`.
 
-Rule: the `when` over states has **no `else`** branch.
-
-**Extra (optional):** add an `Appealed` state (an appeal after `Rejected`) only in code, see where the compiler asks for changes, then undo it.
+**Extra (optional):** add an `Appealed` state (an appeal after `Rejected`) only in your local code, look at every place where the compiler now reports an error, then undo the change.
 
 ## Background
+
 ### States and transitions
 | State | Meaning | Allowed events | Example `Ignored` reason |
 |---|---|---|---|
-| `Draft` | the patient is still writing the claim | `Submit` → `Submitted` | "A draft can only be submitted" |
-| `Submitted` | sent, waiting for a reviewer | `AssignReviewer(name)` → `UnderReview(name)` | "Waiting for a reviewer" |
-| `UnderReview(reviewer)` | a reviewer checks the claim | `RequestInfo` → `NeedsInfo`, `Approve` → `Approved`, `Reject` → `Rejected` | "Amount must be greater than 0", "Rejection needs a reason", "Only Approve, Reject or RequestInfo here" |
-| `NeedsInfo(reviewer, question)` | the reviewer asked the patient a question | `ProvideInfo` → `UnderReview(same reviewer)` | "Waiting for an answer" |
-| `Approved(amount)` | the refund is accepted | `Pay` → `Paid` | "An approved claim can only be paid" |
+| `Draft` | the patient is still writing the claim | `Submit` moves it to `Submitted` | "A draft can only be submitted" |
+| `Submitted` | sent, waiting for a reviewer | `AssignReviewer(name)` moves it to `UnderReview(name)` | "Waiting for a reviewer" |
+| `UnderReview(reviewer)` | a reviewer checks the claim | `RequestInfo` moves it to `NeedsInfo`, `Approve` to `Approved`, `Reject` to `Rejected` | "Amount must be greater than 0", "Rejection needs a reason", "Only Approve, Reject or RequestInfo here" |
+| `NeedsInfo(reviewer, question)` | the reviewer asked the patient a question | `ProvideInfo` moves it back to `UnderReview(same reviewer)` | "Waiting for an answer" |
+| `Approved(amount)` | the refund is accepted | `Pay` moves it to `Paid` | "An approved claim can only be paid" |
 | `Rejected(reason)` | final | none | "The claim is closed" |
 | `Paid` | final | none | "The claim is closed" |
 
-### The reducer pattern
-A reducer is a pure function `(state, event) -> newState`: no I/O, no coroutines, no hidden fields. The same input always gives the same output, so you test it with plain values. It is the core of MVI (see ex11) and Redux. `replay` is a `fold` over events with the reducer, which is how event sourcing rebuilds state from history.
+### Sealed classes and interfaces
+A `sealed interface` (or `sealed class`) is a type with a closed list of subtypes: all of them must be declared in the same module and package, and nobody else can add more. The compiler knows the full list, so it can check that you handled every case. This is a good fit for states and events: a claim is always in exactly one of seven known states.
 
-## Reference
-Syntax you will likely need. The examples use other data than the task, so they show the API, not the solution.
+Inside a sealed hierarchy you usually use:
+- `data object` for a case without data (`Draft`, `Paid`). There is only one instance, and it prints its name in `toString()`.
+- `data class` for a case with data (`UnderReview(reviewer)`). Two instances with equal data are equal, which is what the tests compare.
+
+Read more: [Sealed classes and interfaces](https://kotlinlang.org/docs/sealed-classes.html), [Data classes](https://kotlinlang.org/docs/data-classes.html), [Data objects](https://kotlinlang.org/docs/object-declarations.html#data-objects)
+
+### Exhaustive `when`
+When `when` is used as an expression (its result is returned or assigned), it must cover every possible value. For a sealed type you can do that by listing every subtype, without `else`. Use `is` for subtypes that are classes (it also smart casts, so you can read their properties) and plain equality for objects. If someone later adds a new subtype, every such `when` stops compiling until the new case is handled. With an `else` branch the new state would silently fall into `else`, and that is how bugs in state machines start.
 
 ```kotlin
 sealed interface Light {
@@ -55,15 +67,23 @@ sealed interface Light {
     data class On(val brightness: Int) : Light
 }
 
-// No else: add a new Light and the compiler shows every `when` to update
 fun describe(light: Light): String = when (light) {
     Light.Off -> "off"
-    is Light.On -> "on at ${light.brightness}%"
+    is Light.On -> "on at ${light.brightness}%"   // smart cast: light is Light.On here
 }
-
-listOf(1, 2, 3).fold(0) { sum, n -> sum + n }   // 6
 ```
 
-- [Kotlin: sealed classes and interfaces](https://kotlinlang.org/docs/sealed-classes.html)
-- [Kotlin: when expressions](https://kotlinlang.org/docs/control-flow.html#when-expressions-and-statements)
-- [Kotlin: fold and reduce](https://kotlinlang.org/docs/collection-aggregate.html#fold-and-reduce)
+You can also match on a pair of values, for example `when (state) { is A -> when (event) { ... } }`, nesting a second `when` for the event.
+
+Read more: [Conditions and loops: `when`](https://kotlinlang.org/docs/control-flow.html#when-expressions-and-statements), [Smart casts](https://kotlinlang.org/docs/typecasts.html#smart-casts)
+
+### The reducer pattern and `fold`
+A reducer is a pure function `(state, event) -> new state`. "Pure" means it reads nothing but its arguments and changes nothing outside: no I/O, no coroutines, no fields that remember something between calls. The same input always gives the same output, so you can test it with plain values and no setup. The same idea is the core of MVI (see ex11) and of Redux.
+
+`replay` rebuilds the current state from the list of everything that happened. This is called event sourcing. In Kotlin, "start from a value and apply a function to each element in turn" is `fold`:
+
+```kotlin
+listOf(1, 2, 3).fold(0) { sum, n -> sum + n }   // ((0 + 1) + 2) + 3 = 6
+```
+
+Read more: [Fold and reduce](https://kotlinlang.org/docs/collection-aggregate.html#fold-and-reduce)

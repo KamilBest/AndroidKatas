@@ -24,6 +24,10 @@ class InMemoryTokenStore(initial: Tokens?) : TokenStore {
     override fun clear() { tokens = null }
 }
 
+/**
+ * The server answers 200 "ok" only to "Authorization: Bearer new", 200 "login-ok" to /login, and 401 to everything else.
+ * The store starts with the expired token "old" (refresh token "r1"); refreshing with "r1" gives "new".
+ */
 class AuthTest {
     private val server = MockWebServer()
     private val store = InMemoryTokenStore(Tokens("old", "r1"))
@@ -58,20 +62,20 @@ class AuthTest {
         Request.Builder().url(server.url(path)).apply { if (noAuth) header("No-Auth", "true") }.build(),
     ).execute().use { it.code to it.body!!.string() }
 
-    @Test fun `adds bearer token`() {
+    @Test fun `every request gets the bearer token from the store`() {
         store.save(Tokens("new", "r1"))
         assertEquals(200 to "ok", get("/claims"))
         assertEquals("Bearer new", server.takeRequest().getHeader("Authorization"))
     }
 
-    @Test fun `no-auth requests go without token and without marker header`() {
+    @Test fun `a No-Auth request is sent without a token and without the No-Auth header`() {
         assertEquals(200 to "login-ok", get("/login", noAuth = true))
         val request = server.takeRequest()
         assertNull(request.getHeader("Authorization"))
         assertNull(request.getHeader("No-Auth"))
     }
 
-    @Test fun `401 refreshes once and retries`() {
+    @Test fun `a 401 refreshes the token once and retries the request with the new one`() {
         assertEquals(200 to "ok", get("/claims"))
         assertEquals(1, refreshCalls.get())
         assertEquals(Tokens("new", "r2"), store.current())
@@ -79,7 +83,7 @@ class AuthTest {
         assertEquals("Bearer new", server.takeRequest().getHeader("Authorization"))
     }
 
-    @Test fun `parallel 401s trigger a single refresh`() {
+    @Test fun `five 401s at the same time cause a single refresh`() {
         val pool = Executors.newFixedThreadPool(5)
         val start = CountDownLatch(1)
         val results = (1..5).map { pool.submit<Pair<Int, String>> { start.await(); get("/claims/$it") } }
@@ -89,7 +93,7 @@ class AuthTest {
         assertEquals(1, refreshCalls.get())
     }
 
-    @Test fun `failed refresh logs out and returns 401 without looping`() {
+    @Test fun `a failed refresh logs out and returns the 401 without retrying`() {
         refreshResult = null
         assertEquals(401, get("/claims").first)
         assertTrue(loggedOut)
@@ -98,7 +102,14 @@ class AuthTest {
         assertEquals(1, server.requestCount)
     }
 
-    @Test fun `still 401 after refresh does not loop`() {
+    @Test fun `without a stored token the request goes without authorization`() {
+        store.clear()
+        assertEquals(401, get("/claims").first)
+        assertNull(server.takeRequest().getHeader("Authorization"))
+        assertEquals(0, refreshCalls.get())
+    }
+
+    @Test fun `a 401 after the retry is returned, without a second refresh`() {
         refreshResult = Tokens("still-bad", "r2")
         assertEquals(401, get("/claims").first)
         assertEquals(2, server.requestCount)

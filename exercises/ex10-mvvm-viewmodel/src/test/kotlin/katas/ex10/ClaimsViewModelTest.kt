@@ -15,6 +15,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+/**
+ * A repository the test controls: [claims] is what observeClaims() emits, [failRefresh] makes refresh() throw,
+ * and [nextRefresh] is a gate: refresh() waits until the test completes it.
+ */
 class FakeClaimsRepository : ClaimsRepository {
     val claims = MutableStateFlow<List<Claim>>(emptyList())
     var nextRefresh: CompletableDeferred<Unit>? = null
@@ -29,27 +33,34 @@ class FakeClaimsRepository : ClaimsRepository {
 }
 
 class ClaimsViewModelTest {
+    // viewModelScope runs on Dispatchers.Main; this rule replaces it with a test dispatcher.
     @get:Rule val mainRule = MainDispatcherRule()
 
     private val repo = FakeClaimsRepository()
     private val open = Claim("1", "Visit", 150_00, ClaimStatus.OPEN)
     private val paid = Claim("2", "Drugs", 1234_50, ClaimStatus.PAID)
 
-    @Test fun `loads and maps claims`() = runTest {
+    // Step 1
+
+    @Test fun `on start it shows loading, then the claims mapped to ClaimUi`() = runTest {
         val gate = CompletableDeferred<Unit>().also { repo.nextRefresh = it }
         val vm = ClaimsViewModel(repo)
         runCurrent()
-        assertTrue(vm.state.value.isLoading)
+        assertTrue(vm.state.value.isLoading, "the first refresh is still running")
+
         repo.claims.value = listOf(open, paid)
-        gate.complete(Unit)
+        gate.complete(Unit) // the refresh ends
         advanceUntilIdle()
+
         val state = vm.state.value
         assertFalse(state.isLoading)
         assertEquals(listOf(ClaimUi("1", "Visit", "150,00 zł", false), ClaimUi("2", "Drugs", "1234,50 zł", true)), state.claims)
         assertEquals(1, repo.refreshCalls)
     }
 
-    @Test fun `error with empty list shows full screen error, retry clears it`() = runTest {
+    // Steps 2 and 3
+
+    @Test fun `a failed refresh with no data shows a full-screen error, and retry clears it`() = runTest {
         repo.failRefresh = true
         val vm = ClaimsViewModel(repo)
         advanceUntilIdle()
@@ -60,42 +71,51 @@ class ClaimsViewModelTest {
         repo.claims.value = listOf(open)
         vm.onRetry()
         advanceUntilIdle()
+
         assertNull(vm.state.value.error)
         assertEquals(2, repo.refreshCalls)
     }
 
-    @Test fun `error with cached data shows snackbar and keeps data`() = runTest {
+    @Test fun `a failed refresh with data shows a snackbar and keeps the data`() = runTest {
         repo.claims.value = listOf(open)
         val vm = ClaimsViewModel(repo)
         advanceUntilIdle()
         repo.failRefresh = true
+
         vm.events.test {
             vm.onRefresh()
             assertEquals(ClaimsEvent.ShowSnackbar("Could not refresh"), awaitItem())
         }
+
         assertNull(vm.state.value.error)
         assertEquals(1, vm.state.value.claims.size)
         assertFalse(vm.state.value.isRefreshing)
     }
 
-    @Test fun `refresh sets refreshing flag while running`() = runTest {
+    @Test fun `isRefreshing is true only while pull-to-refresh runs`() = runTest {
         repo.claims.value = listOf(open)
         val vm = ClaimsViewModel(repo)
         advanceUntilIdle()
         val gate = CompletableDeferred<Unit>().also { repo.nextRefresh = it }
+
         vm.onRefresh()
         runCurrent()
         assertTrue(vm.state.value.isRefreshing)
-        assertFalse(vm.state.value.isLoading)
+        assertFalse(vm.state.value.isLoading, "pull-to-refresh is not the first load")
+
         gate.complete(Unit)
         advanceUntilIdle()
         assertFalse(vm.state.value.isRefreshing)
     }
 
-    @Test fun `click emits navigation event exactly once even without collector`() = runTest {
+    // Step 4
+
+    @Test fun `a click sent while nobody collects is delivered once`() = runTest {
         val vm = ClaimsViewModel(repo)
-        vm.onClaimClicked("7")                      // nobody collects yet (e.g. during rotation)
+
+        vm.onClaimClicked("7")                       // nobody collects yet (e.g. during a rotation)
+
         assertEquals(ClaimsEvent.OpenDetails("7"), vm.events.first())
-        vm.events.test { expectNoEvents() }          // no replay
+        vm.events.test { expectNoEvents() }          // a new collector doesn't get it again
     }
 }

@@ -14,13 +14,14 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
+/** Runs real Retrofit against a local MockWebServer: each test queues answers and then checks the requests that were sent. */
 class PharmacyApiTest {
     private val server = MockWebServer()
     private lateinit var dataSource: PharmacyRemoteDataSource
 
     @Before fun setUp() {
         server.start()
-        val client = OkHttpClient.Builder().readTimeout(1, TimeUnit.SECONDS).build()
+        val client = OkHttpClient.Builder().readTimeout(1, TimeUnit.SECONDS).build() // short timeout for the "offline" test
         dataSource = PharmacyRemoteDataSource(createPharmacyApi(server.url("/v1/"), client))
     }
 
@@ -32,9 +33,9 @@ class PharmacyApiTest {
     private fun page(n: Int, total: Int, vararg ids: String) =
         MockResponse().setBody("""{"items":[${ids.joinToString(",") { pharmacyJson(it) }}],"page":$n,"total_pages":$total}""")
 
-    @Test fun `parses pharmacy with defaults and unknown fields`() = runTest {
+    @Test fun `a pharmacy is parsed, missing optional fields get defaults and unknown fields are ignored`() = runTest {
         server.enqueue(MockResponse().setBody(pharmacyJson("p1", ""","is_24h":true,"rating":4.5,"brand_new_field":{"x":1}""")))
-        server.enqueue(MockResponse().setBody(pharmacyJson("p2")))
+        server.enqueue(MockResponse().setBody(pharmacyJson("p2"))) // no is_24h, no rating
         assertEquals(
             PharmacyDto("p1", "Pharmacy p1", AddressDto("Prosta 1", "Warszawa"), "08:00-20:00", isOpen24h = true, rating = 4.5),
             dataSource.findPharmacy("p1"),
@@ -45,7 +46,7 @@ class PharmacyApiTest {
         assertEquals("/v1/pharmacies/p1", server.takeRequest().path)
     }
 
-    @Test fun `404 means not found, other errors propagate`() = runTest {
+    @Test fun `findPharmacy returns null for 404 and throws for other errors`() = runTest {
         server.enqueue(MockResponse().setResponseCode(404))
         assertNull(dataSource.findPharmacy("nope"))
         server.enqueue(MockResponse().setResponseCode(500))
@@ -53,13 +54,13 @@ class PharmacyApiTest {
         assertEquals(500, error.code())
     }
 
-    @Test fun `sends city and page as encoded query params`() = runTest {
+    @Test fun `pharmaciesIn sends the city and page 1 as encoded query parameters`() = runTest {
         server.enqueue(page(1, 3, "a", "b"))
         assertEquals(listOf("a", "b"), dataSource.pharmaciesIn("Zielona Góra").map { it.id })
         assertEquals("/v1/pharmacies?city=Zielona%20G%C3%B3ra&page=1", server.takeRequest().path)
     }
 
-    @Test fun `reserve sends json body and maps 201`() = runTest {
+    @Test fun `reserve sends a JSON body and 201 gives Reserved with the pickup code`() = runTest {
         server.enqueue(MockResponse().setResponseCode(201).setBody("""{"pickup_code":"7Q2K"}"""))
         assertEquals(ReserveResult.Reserved("7Q2K"), dataSource.reserve("rx-9", "p1", listOf("rx-1", "rx-2")))
         val request = server.takeRequest()
@@ -69,7 +70,7 @@ class PharmacyApiTest {
         assertEquals(true, request.getHeader("Content-Type")?.startsWith("application/json"))
     }
 
-    @Test fun `reserve maps error codes`() = runTest {
+    @Test fun `reserve maps 409, 404 and other codes to results`() = runTest {
         server.enqueue(MockResponse().setResponseCode(409))
         server.enqueue(MockResponse().setResponseCode(404))
         server.enqueue(MockResponse().setResponseCode(503))
@@ -78,8 +79,8 @@ class PharmacyApiTest {
         assertEquals(ReserveResult.Failed(503), dataSource.reserve("rx", "p1", listOf("a")))
     }
 
-    @Test fun `timeout is reported as offline`() = runTest {
-        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE))
+    @Test fun `a timeout gives Offline`() = runTest {
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE)) // the server never answers
         assertEquals(ReserveResult.Offline, dataSource.reserve("rx", "p1", listOf("a")))
     }
 }

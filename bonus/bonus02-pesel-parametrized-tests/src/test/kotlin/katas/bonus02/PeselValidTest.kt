@@ -7,6 +7,7 @@ import java.time.LocalDate
 import kotlin.test.assertEquals
 
 // GIVEN: do not change. An example of a parameterized test in JUnit4.
+/** Runs once per row: each valid PESEL must give its birth date and sex. */
 @RunWith(Parameterized::class)
 class PeselValidTest(private val pesel: String, private val date: String, private val sex: Sex) {
 
@@ -23,12 +24,13 @@ class PeselValidTest(private val pesel: String, private val date: String, privat
         )
     }
 
-    @Test fun `parses valid pesel`() {
+    @Test fun `a valid PESEL gives the birth date and sex`() {
         assertEquals(PeselResult.Valid(LocalDate.parse(date), sex), Pesel.parse(pesel))
     }
 }
 
 @RunWith(Parameterized::class)
+/** Runs once per row: each invalid PESEL must give the first error, in the order length, digits, date, checksum. */
 class PeselInvalidTest(private val pesel: String, private val error: PeselError) {
 
     companion object {
@@ -48,7 +50,7 @@ class PeselInvalidTest(private val pesel: String, private val error: PeselError)
         )
     }
 
-    @Test fun `reports first error`() {
+    @Test fun `an invalid PESEL gives the first error found`() {
         assertEquals(PeselResult.Invalid(error), Pesel.parse(pesel))
     }
 }

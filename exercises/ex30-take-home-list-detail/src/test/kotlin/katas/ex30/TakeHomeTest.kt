@@ -19,6 +19,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 // GIVEN: do not change
+/**
+ * A repository the test controls: `data` is the database, `failRefresh` simulates no network,
+ * and `gate` keeps refresh() running until the test completes it.
+ */
 class FakePrescriptionsRepository : PrescriptionsRepository {
     val data = MutableStateFlow<List<Prescription>>(emptyList())
     var failRefresh = false
@@ -40,7 +44,7 @@ private fun rx(id: String, until: String, redeemed: Boolean = false) =
     Prescription(id, "Amotaks", "1000 mg", LocalDate.parse(until), redeemed)
 
 class MappingTest {
-    @Test fun `maps prescription to list item`() {
+    @Test fun `a prescription maps to a list item with the right badge`() {
         assertEquals(PrescriptionItem("1", "Amotaks 1000 mg", "Valid until 12.03.2026", Badge.ACTIVE), rx("1", "2026-03-12").toItem(clock))
         assertEquals(Badge.EXPIRED, rx("2", "2026-03-11").toItem(clock).badge)
         assertEquals(Badge.REDEEMED, rx("3", "2026-01-01", redeemed = true).toItem(clock).badge)
@@ -51,7 +55,8 @@ class PrescriptionListViewModelTest {
     @get:Rule val main = MainDispatcherRule()
     private val repo = FakePrescriptionsRepository()
 
-    @Test fun `loading then content sorted active redeemed expired`() = runTest {
+    @Test fun `shows Loading until the first refresh ends, then sorted content`() = runTest {
+        // The first refresh waits here until the test calls gate.complete.
         val gate = CompletableDeferred<Unit>().also { repo.gate = it }
         repo.data.value = listOf(
             rx("expired", "2026-03-01"),
@@ -69,7 +74,7 @@ class PrescriptionListViewModelTest {
         }
     }
 
-    @Test fun `empty database after refresh shows empty state`() = runTest {
+    @Test fun `an empty database after a successful refresh shows Empty`() = runTest {
         val vm = PrescriptionListViewModel(repo, clock)
         vm.state.test {
             advanceUntilIdle()
@@ -77,7 +82,7 @@ class PrescriptionListViewModelTest {
         }
     }
 
-    @Test fun `refresh error with empty database shows error`() = runTest {
+    @Test fun `a failed refresh with an empty database shows Error`() = runTest {
         repo.failRefresh = true
         val vm = PrescriptionListViewModel(repo, clock)
         vm.state.test {
@@ -86,7 +91,7 @@ class PrescriptionListViewModelTest {
         }
     }
 
-    @Test fun `refresh error with data keeps content and sends message`() = runTest {
+    @Test fun `a failed refresh with saved data keeps the content and sends a message`() = runTest {
         repo.data.value = listOf(rx("1", "2026-04-01"))
         val vm = PrescriptionListViewModel(repo, clock)
         vm.state.test {
@@ -101,7 +106,7 @@ class PrescriptionListViewModelTest {
         }
     }
 
-    @Test fun `pull to refresh sets refreshing flag`() = runTest {
+    @Test fun `onRefresh shows isRefreshing while the refresh runs`() = runTest {
         repo.data.value = listOf(rx("1", "2026-04-01"))
         val vm = PrescriptionListViewModel(repo, clock)
         vm.state.test {
@@ -114,6 +119,7 @@ class PrescriptionListViewModelTest {
             gate.complete(Unit)
             advanceUntilIdle()
             assertEquals(false, (expectMostRecentItem() as ListUiState.Content).isRefreshing)
+            // One refresh on start and one from onRefresh.
             assertEquals(2, repo.refreshCalls)
         }
     }
@@ -123,7 +129,7 @@ class PrescriptionDetailViewModelTest {
     @get:Rule val main = MainDispatcherRule()
     private val repo = FakePrescriptionsRepository()
 
-    @Test fun `reads id from navigation arguments`() = runTest {
+    @Test fun `the details screen reads the id from SavedStateHandle`() = runTest {
         repo.data.value = listOf(rx("1", "2026-04-01"), rx("2", "2026-03-01"))
         val vm = PrescriptionDetailViewModel(SavedStateHandle(mapOf("id" to "2")), repo, clock)
         vm.state.test {
@@ -132,7 +138,7 @@ class PrescriptionDetailViewModelTest {
         }
     }
 
-    @Test fun `unknown id shows not found`() = runTest {
+    @Test fun `an unknown id shows NotFound`() = runTest {
         val vm = PrescriptionDetailViewModel(SavedStateHandle(mapOf("id" to "x")), repo, clock)
         vm.state.test {
             advanceUntilIdle()

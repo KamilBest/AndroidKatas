@@ -13,13 +13,14 @@ import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+/** Runs the real DAO on an in-memory Room database (Robolectric). Each test starts with an empty database. */
 @RunWith(AndroidJUnit4::class)
 class MedicationDaoTest {
     private lateinit var db: AppDatabase
     private lateinit var dao: MedicationDao
 
     private val t0 = Instant.parse("2026-06-01T08:00:00Z")
-    private fun at(hours: Long) = t0.plusSeconds(hours * 3600)
+    private fun at(hours: Long) = t0.plusSeconds(hours * 3600) // t0 plus a number of hours
     private val ibuprom = MedicationEntity("m1", "ibuprom", 200)
     private val apap = MedicationEntity("m2", "Apap", 500)
 
@@ -32,25 +33,25 @@ class MedicationDaoTest {
 
     @After fun tearDown() = db.close()
 
-    @Test fun `upsert and observe sorted case insensitive`() = runTest {
+    @Test fun `upserted medications are observed sorted by name, ignoring letter case`() = runTest {
         dao.observeMedications().test {
             assertEquals(emptyList(), awaitItem())
             dao.upsertMedication(ibuprom)
             assertEquals(listOf(ibuprom), awaitItem())
             dao.upsertMedication(apap)
             assertEquals(listOf(apap, ibuprom), awaitItem())
-            dao.upsertMedication(ibuprom.copy(doseMg = 400))
+            dao.upsertMedication(ibuprom.copy(doseMg = 400)) // the same id: an update, not a new row
             assertEquals(400, awaitItem().last().doseMg)
         }
     }
 
-    @Test fun `doses between inclusive range`() = runTest {
+    @Test fun `doses between two times include both ends and are sorted by time`() = runTest {
         dao.upsertMedication(ibuprom)
         dao.insertDoses(listOf(DoseEntity("d3", "m1", at(8)), DoseEntity("d1", "m1", at(0)), DoseEntity("d2", "m1", at(4)), DoseEntity("d4", "m1", at(30))))
         assertEquals(listOf("d1", "d2", "d3"), dao.observeDosesBetween(at(0), at(8)).first().map { it.id })
     }
 
-    @Test fun `mark taken only once`() = runTest {
+    @Test fun `a dose can be marked as taken only once`() = runTest {
         dao.upsertMedication(ibuprom)
         dao.insertDoses(listOf(DoseEntity("d1", "m1", at(0))))
         assertEquals(1, dao.markTaken("d1", at(1)))
@@ -59,7 +60,7 @@ class MedicationDaoTest {
         assertEquals(0, dao.markTaken("missing", at(1)))
     }
 
-    @Test fun `replace future doses keeps past and taken ones`() = runTest {
+    @Test fun `replacing future doses keeps the past and the taken ones`() = runTest {
         dao.upsertMedication(ibuprom)
         dao.insertDoses(
             listOf(

@@ -28,7 +28,7 @@ class DoseScreenTest {
         DoseItem("d3", "Apap", 500, LocalTime.of(20, 15), taken = false),
     )
 
-    @Test fun `shows header and rows`() {
+    @Test fun `the header counts all doses and each row shows its text and taken state`() {
         compose.setContent { DoseListScreen(DoseListUiState(doses), {}, {}) }
         compose.onNodeWithText("Today: 1/3 taken").assertIsDisplayed()
         compose.onNodeWithText("Euthyrox 50 mg · 06:30").assertIsDisplayed()
@@ -36,23 +36,24 @@ class DoseScreenTest {
         compose.onNodeWithTag("dose-d2").assertIsOff()
     }
 
-    @Test fun `clicking a row reports its id`() {
+    @Test fun `clicking a row calls onToggle with its id`() {
         val clicked = mutableListOf<String>()
         compose.setContent { DoseListScreen(DoseListUiState(doses), { clicked += it }, {}) }
         compose.onNodeWithTag("dose-d3").performClick()
         assertEquals(listOf("d3"), clicked)
     }
 
-    @Test fun `state hoisting - filter is driven from outside`() {
+    @Test fun `the filter switch only reports the change and the caller updates the state`() {
+        // The test plays the role of the ViewModel: it keeps the state and changes it in the callback.
         var state by mutableStateOf(DoseListUiState(doses))
         compose.setContent { DoseListScreen(state, {}, { state = state.copy(onlyPending = it) }) }
         compose.onNodeWithTag("only-pending").assertIsOff().performClick()
         compose.onNodeWithTag("only-pending").assertIsOn()
-        compose.onNodeWithTag("dose-d1").assertDoesNotExist()
+        compose.onNodeWithTag("dose-d1").assertDoesNotExist() // taken, so hidden by the filter
         compose.onNodeWithText("Today: 1/3 taken").assertIsDisplayed()
     }
 
-    @Test fun `empty state`() {
+    @Test fun `when every dose is taken and filtered out, the empty text is shown`() {
         compose.setContent { DoseListScreen(DoseListUiState(doses.map { it.copy(taken = true) }, onlyPending = true), {}, {}) }
         compose.onNodeWithText("No doses to show").assertIsDisplayed()
     }

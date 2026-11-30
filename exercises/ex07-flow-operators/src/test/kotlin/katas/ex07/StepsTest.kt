@@ -4,11 +4,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-// Tests for single steps: make them green before the other tests.
+// Step 1: normalizeQuery alone. Make these pass before the tests in FlowsTest.
 class StepsTest {
-    @Test fun `trims query`() = assertEquals("apap", normalizeQuery("  apap "))
-    @Test fun `two chars is enough`() = assertEquals("ib", normalizeQuery("ib"))
-    @Test fun `one char is too short`() = assertNull(normalizeQuery("a"))
-    @Test fun `blank is too short`() = assertNull(normalizeQuery("   "))
-    @Test fun `spaces do not count as chars`() = assertNull(normalizeQuery(" a "))
+    @Test fun `spaces at the start and end are removed`() = assertEquals("apap", normalizeQuery("  apap "))
+    @Test fun `a query of 2 characters is long enough`() = assertEquals("ib", normalizeQuery("ib"))
+    @Test fun `a query of 1 character is too short`() = assertNull(normalizeQuery("a"))
+    @Test fun `a query of only spaces is too short`() = assertNull(normalizeQuery("   "))
+    @Test fun `spaces around a single character don't make it long enough`() = assertNull(normalizeQuery(" a "))
 }

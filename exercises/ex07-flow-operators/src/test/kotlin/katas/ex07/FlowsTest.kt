@@ -10,6 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
+/** Records every query and answers after 1 s. The query "boom" fails with IOException("server error"). */
 class FakeDrugApi : DrugApi {
     val calls = mutableListOf<String>()
     override suspend fun search(query: String): List<String> {
@@ -20,25 +21,26 @@ class FakeDrugApi : DrugApi {
     }
 }
 
+// Step 2: DrugSearch. These tests use Turbine (`test { awaitItem() }`) and virtual time (`advanceTimeBy`).
 class DrugSearchTest {
-    // Note: MutableStateFlow, not MutableSharedFlow. A SharedFlow without subscribers DROPS emissions,
-    // and the `stateIn` upstream starts only after a dispatch. A classic trap in tests (and in a text field).
+    // The text in the search field. It is a MutableStateFlow, not a MutableSharedFlow: a SharedFlow without
+    // subscribers drops values, and the flow behind `stateIn` starts only a moment later. A common trap in tests.
     private val queries = MutableStateFlow("")
     private val api = FakeDrugApi()
 
-    @Test fun `debounces typing and searches once`() = runTest {
+    @Test fun `fast typing makes one search for the text after the pause`() = runTest {
         DrugSearch(queries, api, backgroundScope).state.test {
             assertEquals(SearchState.Idle, awaitItem())
             queries.value = "i"; advanceTimeBy(100)
             queries.value = "ib"; advanceTimeBy(100)
-            queries.value = "ibu "
+            queries.value = "ibu " // typing stops here; the trailing space is trimmed
             assertEquals(SearchState.Loading, awaitItem())
             assertEquals(SearchState.Results(listOf("ibu 200mg", "ibu 400mg")), awaitItem())
             assertEquals(listOf("ibu"), api.calls)
         }
     }
 
-    @Test fun `short query goes idle without calling api`() = runTest {
+    @Test fun `a query shorter than 2 characters stays idle and doesn't call the API`() = runTest {
         DrugSearch(queries, api, backgroundScope).state.test {
             assertEquals(SearchState.Idle, awaitItem())
             queries.value = "a"; advanceTimeBy(1_000)
@@ -47,18 +49,19 @@ class DrugSearchTest {
         }
     }
 
-    @Test fun `new query cancels previous request`() = runTest {
+    @Test fun `a new query cancels the request that is still running`() = runTest {
         DrugSearch(queries, api, backgroundScope).state.test {
             assertEquals(SearchState.Idle, awaitItem())
             queries.value = "apap"; advanceTimeBy(301)
             assertEquals(SearchState.Loading, awaitItem())
-            queries.value = "ibuprom" // during the "apap" request (Loading == Loading, so StateFlow does not emit again)
-            assertEquals(SearchState.Results(listOf("ibuprom 200mg", "ibuprom 400mg")), awaitItem())
+            // While "apap" is still loading. The second Loading equals the first, so StateFlow doesn't emit it.
+            queries.value = "ibuprom"
+            assertEquals(SearchState.Results(listOf("ibuprom 200mg", "ibuprom 400mg")), awaitItem()) // never results for "apap"
             assertEquals(listOf("apap", "ibuprom"), api.calls)
         }
     }
 
-    @Test fun `error does not kill the search`() = runTest {
+    @Test fun `an error ends only that query and the next query still works`() = runTest {
         DrugSearch(queries, api, backgroundScope).state.test {
             assertEquals(SearchState.Idle, awaitItem())
             queries.value = "boom"
@@ -70,10 +73,10 @@ class DrugSearchTest {
         }
     }
 
-    @Test fun `same query twice is ignored`() = runTest {
+    @Test fun `the same query after trimming is not searched again`() = runTest {
         DrugSearch(queries, api, backgroundScope).state.test {
-            skipItems(1)
-            queries.value = "apap"; skipItems(2)
+            skipItems(1)                           // Idle
+            queries.value = "apap"; skipItems(2)   // Loading, Results
             queries.value = "apap "; advanceTimeBy(2_000)
             expectNoEvents()
             assertEquals(1, api.calls.size)
@@ -81,9 +84,10 @@ class DrugSearchTest {
     }
 }
 
+// Step 3: readings
 class SensorFlowTest {
 
-    @Test fun `callbackFlow registers and unregisters`() = runTest {
+    @Test fun `readings registers a listener, emits its values and unregisters when collection stops`() = runTest {
         val sensor = object : HeartRateSensor {
             val listeners = mutableListOf<HeartRateListener>()
             override fun register(listener: HeartRateListener) { listeners += listener }
@@ -95,8 +99,8 @@ class SensorFlowTest {
             sensor.listeners.single().onBpm(75)
             assertEquals(72, awaitItem())
             assertEquals(75, awaitItem())
-            cancelAndIgnoreRemainingEvents()
+            cancelAndIgnoreRemainingEvents() // the collector stops here
         }
-        assertTrue(sensor.listeners.isEmpty(), "listener leaked")
+        assertTrue(sensor.listeners.isEmpty(), "the listener was not unregistered")
     }
 }

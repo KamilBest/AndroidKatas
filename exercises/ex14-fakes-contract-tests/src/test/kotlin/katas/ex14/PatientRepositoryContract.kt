@@ -1,6 +1,7 @@
 package katas.ex14
 
-// GIVEN: do not change. A contract for EVERY PatientRepository implementation.
+// GIVEN: do not change. The rules that EVERY PatientRepository implementation must follow.
+// Each implementation gets a small subclass that only overrides createRepository().
 
 import app.cash.turbine.test
 import kotlinx.coroutines.test.runTest
@@ -24,14 +25,14 @@ abstract class PatientRepositoryContract {
         assertNull(repo.findByPesel("nope"))
     }
 
-    @Test fun `save with existing id updates`() = runTest {
+    @Test fun `saving a patient with an existing id replaces it`() = runTest {
         val repo = createRepository()
         repo.save(ania)
         repo.save(ania.copy(name = "Anna"))
         assertEquals("Anna", repo.findById("1")?.name)
     }
 
-    @Test fun `observeAll emits sorted list after every change`() = runTest {
+    @Test fun `observeAll emits the list sorted by name after every save and delete`() = runTest {
         val repo = createRepository()
         repo.observeAll().test {
             assertEquals(emptyList(), awaitItem())
@@ -44,7 +45,17 @@ abstract class PatientRepositoryContract {
         }
     }
 
-    @Test fun `deleting missing patient is a no-op`() = runTest {
+    @Test fun `observeAll emits after a patient is updated`() = runTest {
+        val repo = createRepository()
+        repo.save(ania)
+        repo.observeAll().test {
+            assertEquals(listOf(ania), awaitItem())
+            repo.save(ania.copy(name = "Anna"))
+            assertEquals(listOf(ania.copy(name = "Anna")), awaitItem())
+        }
+    }
+
+    @Test fun `deleting a missing patient changes nothing`() = runTest {
         val repo = createRepository()
         repo.save(ania)
         repo.delete("missing")

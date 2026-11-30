@@ -3,59 +3,119 @@
 **Difficulty:** hard · **Time:** 50 min · **Category:** Practice · take-home task · **Type:** implement
 
 ## Goal
-Write the ViewModels of a prescription list and its details screen: mapping, screen states and error handling. The repository is ready (an interface). Treat it as a take-home task with a 50-minute timer.
+Write the logic behind two screens, a prescription list and the details of one prescription, like in a short take-home task. Try to finish in 50 minutes.
 
-A small list-and-details app, like a typical take-home task: you get a repository and the screen models, and you write the logic in between.
-
-The list ViewModel turns prescriptions into display items (a title, "Valid until …", a badge), sorts them, and handles loading, an empty list, and errors with or without saved data. The details ViewModel shows one prescription by its id from the navigation arguments.
+The repository (only an interface) and the screen models are given. You write everything in between:
+- small pure functions that turn a `Prescription` into what the screen shows (a title, "Valid until …", a badge) and sort the list,
+- `PrescriptionListViewModel`, which handles loading, an empty list, a refresh, and errors with and without saved data,
+- `PrescriptionDetailViewModel`, which shows one prescription by the id it gets from navigation.
 
 Example: a prescription valid until yesterday and not redeemed gets the badge `EXPIRED`.
 
-- **File:** `ViewModels.kt` (domain and screen states in `Domain.kt`)
-- **Run:** `./gradlew :ex30-take-home-list-detail:testDebugUnitTest`
-- **Small steps:** `StepsTest.kt` tests single building blocks, start there: `./gradlew :ex30-take-home-list-detail:testDebugUnitTest --tests '*StepsTest'`
+- **Code:** `src/main/kotlin/katas/ex30/ViewModels.kt` (the domain, the repository interface and the screen states are in `Domain.kt`)
+- **Tests:** `StepsTest.kt` checks the small functions one by one; `TakeHomeTest.kt` checks the ViewModels.
+- **Run:** `./gradlew :ex30-take-home-list-detail:testDebugUnitTest`. To run only the step tests: `./gradlew :ex30-take-home-list-detail:testDebugUnitTest --tests '*StepsTest'`
 
 ## Task
-1. `toItem(clock)`: title `"Amotaks 1000 mg"`, subtitle `"Valid until 12.03.2026"`, badge: redeemed → `REDEEMED`; the date has passed (today in `Europe/Warsaw`) → `EXPIRED`; otherwise `ACTIVE`.
-2. `PrescriptionListViewModel`:
-   - refresh on start; `Loading` until the first refresh ends,
-   - then `Content` (active ones from the nearest date, then redeemed, then expired) or `Empty`,
-   - refresh error with an empty database → `Error("Could not load prescriptions")`,
-   - error with data in the database → `Content` stays + message `"No connection, showing saved data"`,
-   - `onRefresh()` → `isRefreshing = true` while it runs.
-3. `PrescriptionDetailViewModel`: `id` from `SavedStateHandle["id"]`, state `Found(item)` or `NotFound`.
+Work in `ViewModels.kt`. Don't change `Domain.kt`. Keep the names and signatures, because the tests use them. Do the steps in order; steps 1–5 are pure functions that the ViewModels then use.
 
-**Extra (optional):** add the list screen in Compose (card, badge, pull-to-refresh, snackbar) and 2 UI tests.
+1. **`todayInWarsaw(clock)`**: return today's date in the `Europe/Warsaw` time zone, read from `clock` (never from `LocalDate.now()` without a clock). The test clock is at 23:30 UTC on 11 March, which is already 00:30 on 12 March in Warsaw, so the answer is `2026-03-12`.
+
+2. **`badgeFor(prescription, today)`**: choose the badge. Check in this order:
+   - `redeemed == true` → `REDEEMED`, even when the date has already passed,
+   - `validUntil` is before `today` → `EXPIRED`,
+   - otherwise (valid until today or later) → `ACTIVE`. A prescription valid until today is still active.
+
+3. **`Prescription.toItem(clock)`**: build the list row `PrescriptionItem(id, title, subtitle, badge)`:
+   - `title` is the drug and the dose with a space: `"Amotaks 1000 mg"`,
+   - `subtitle` is `"Valid until "` and the date as `dd.MM.yyyy`: `"Valid until 05.04.2026"`,
+   - `badge` comes from step 2, with today from step 1.
+
+4. **`sortedForList(prescriptions, today)`**: return the list in display order:
+   - first the active ones, the nearest `validUntil` first,
+   - then the redeemed ones,
+   - then the expired ones.
+
+5. **`listStateFor(prescriptions, refresh, clock)`**: turn the data from the database and the refresh state into one screen state. Check in this order:
+   - `refresh.initialLoad` is `true` (the first refresh hasn't finished) → `Loading`,
+   - the list is empty and `refresh.failed` → `Error("Could not load prescriptions")`,
+   - the list is empty → `Empty`,
+   - otherwise → `Content(items, isRefreshing = refresh.refreshing)`, where `items` is the list sorted with step 4 and mapped with step 3. This includes a failed refresh: when there is saved data, it is still shown.
+
+6. **`PrescriptionListViewModel`**:
+   - Keep a `MutableStateFlow<RefreshStatus>` with the current refresh state.
+   - `state` combines `repository.observe()` with that refresh state through `listStateFor`, and turns the result into a `StateFlow` with `stateIn(viewModelScope, ..., ListUiState.Loading)`.
+   - When the ViewModel is created, start a refresh in `viewModelScope`. When it ends, `initialLoad` becomes `false`, whether it succeeded or not.
+   - `onRefresh()` starts another refresh. While it runs, `refreshing` is `true`, so the screen shows `Content(..., isRefreshing = true)`; at the end it is `false` again.
+   - A refresh can throw (no network). Catch the error and set `failed = true` (or `false` after a successful refresh). Don't catch `CancellationException`.
+   - When a refresh fails and the database has data, send the one-off message `"No connection, showing saved data"` through `messages` (for a snackbar). Use a `Channel` and expose it with `receiveAsFlow()`, so each message is handled once.
+
+7. **`PrescriptionDetailViewModel`**:
+   - Read the prescription id from `savedStateHandle["id"]`. Navigation puts the route arguments there.
+   - `state` observes `repository.observeById(id)`: a prescription → `Found(prescription.toItem(clock))`; `null` → `NotFound`. Start with `DetailUiState.Loading` in `stateIn`.
+
+**Extra (optional):** write the list screen in Compose (a card per prescription, the badge, pull-to-refresh and a snackbar for `messages`), and two UI tests for it.
 
 ## Background
-- The screen state is computed from two sources: data from the database and the refresh state. `combine` + `stateIn` joins them.
-- A sealed `UiState` (`Loading`, `Content`, `Empty`, `Error`) instead of several boolean flags that can contradict each other.
-- "No data" and "old data" are different errors: the first gets a full-screen error, the second a message.
-- Navigation puts arguments into `SavedStateHandle`, so the details ViewModel reads `id` from there.
 
-## Reference
-Syntax you will likely need. The examples use other data than the task, so they show the API, not the solution.
+### One screen state from several sources
+The list screen depends on two things that change independently: the prescriptions in the database (a `Flow` from the repository) and the state of the refresh (running, failed, the first one done). Keep both as flows and join them with `combine`: every time either one changes, the lambda gets the newest value of both and computes the screen state. `stateIn` then turns the result into a `StateFlow` that the UI collects.
+
+Putting the decision into a pure function (`listStateFor`) makes it easy to test every case without coroutines; the ViewModel only wires the flows together.
 
 ```kotlin
-sealed interface ScreenState {
-    data object Loading : ScreenState
-    data class Content(val items: List<String>) : ScreenState
-    data object Empty : ScreenState
-}
+private val filter = MutableStateFlow("")
 
-val state: StateFlow<ScreenState> = combine(repo.observeAll(), isRefreshing) { items, refreshing ->
-    if (items.isEmpty()) ScreenState.Empty else ScreenState.Content(items)
-}.stateIn(viewModelScope, SharingStarted.Eagerly, ScreenState.Loading)
-
-LocalDate.of(2026, 3, 12).format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))   // "12.03.2026"
-val today = LocalDate.now(clock.withZone(ZoneId.of("Europe/Warsaw")))
-date.isBefore(today)
-
-list.sortedWith(compareBy<Item> { it.group }.thenBy { it.date })
-
-val id: String = checkNotNull(savedStateHandle["id"])
+val state: StateFlow<ContactsState> =
+    combine(repository.observeContacts(), filter) { contacts, text ->
+        contactsStateFor(contacts, text)          // a pure function
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ContactsState.Loading)
 ```
 
-- [Android: UI layer state holders](https://developer.android.com/topic/architecture/ui-layer/stateholders)
-- [Android: UI events](https://developer.android.com/topic/architecture/ui-layer/events)
-- [Android: guide to app architecture](https://developer.android.com/topic/architecture)
+Read more: [combine](https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-core/kotlinx.coroutines.flow/combine.html), [stateIn](https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-core/kotlinx.coroutines.flow/state-in.html), [UI layer: state holders](https://developer.android.com/topic/architecture/ui-layer/stateholders)
+
+### A sealed `UiState` instead of flags
+`isLoading`, `isEmpty`, `error` and `items` as separate fields allow states that make no sense, for example loading and an error at the same time. A sealed interface lists only the states the screen can really be in, and `when` over it must handle each one. Data that only exists in one state (the items) lives only in that state.
+
+Read more: [UI layer](https://developer.android.com/topic/architecture/ui-layer), [Sealed classes](https://kotlinlang.org/docs/sealed-classes.html)
+
+### Two kinds of errors
+"Could not load anything" and "could not refresh, but I have older data" need different UI:
+- no data → a full-screen error is the screen state (`Error`),
+- old data → the content stays, and a short one-off message (a snackbar) tells the user the data may be old.
+
+A one-off message is not part of the state: it must be shown once, not again after a screen rotation. Send it through a `Channel` exposed as a `Flow` (see ex10).
+
+```kotlin
+private val _events = Channel<String>(Channel.BUFFERED)
+val events: Flow<String> = _events.receiveAsFlow()
+
+_events.send("Saved")      // inside a coroutine; or trySend(...) outside
+```
+
+Read more: [UI events](https://developer.android.com/topic/architecture/ui-layer/events)
+
+### "Today" and time zones
+`LocalDate.now()` uses the device's time zone and the real time, so a test can't control it. Pass a `Clock` and ask for the date in a given zone: `LocalDate.now(clock.withZone(ZoneId.of("Europe/Warsaw")))`. Around midnight the date in UTC and in Warsaw differ, which is exactly what the test checks.
+
+```kotlin
+val today = LocalDate.now(clock.withZone(ZoneId.of("Asia/Tokyo")))
+LocalDate.of(2026, 1, 9).format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))   // "09.01.2026"
+date.isBefore(today)
+```
+
+Read more: [java.time.Clock](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/Clock.html), [DateTimeFormatter patterns](https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/format/DateTimeFormatter.html#patterns)
+
+### Sorting by several criteria
+`sortedWith(compareBy(...).thenBy(...))` sorts by the first key, and by the next key only when the first ones are equal. For groups, map each element to a number or an enum whose order is the order you want.
+
+```kotlin
+tasks.sortedWith(compareBy<Task> { if (it.done) 1 else 0 }.thenBy { it.dueDate })
+```
+
+Read more: [Ordering](https://kotlinlang.org/docs/collection-ordering.html)
+
+### Navigation arguments in `SavedStateHandle`
+Navigation puts the route arguments into the `SavedStateHandle` of the screen's ViewModel, so the ViewModel can read the id without the UI passing it in (see ex15 and ex29). `checkNotNull(savedStateHandle["id"])` fails right away with a clear message when the argument is missing.
+
+Read more: [Saved state module for ViewModel](https://developer.android.com/topic/libraries/architecture/viewmodel/viewmodel-savedstate)
