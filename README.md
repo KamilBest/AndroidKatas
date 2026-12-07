@@ -19,7 +19,7 @@ The `main` branch has only the tasks and starter code, so you can fork it (keep 
 
 | # | Kata | Topics | My solution |
 |---|---|---|---|
-| ex05 | [Parallel loading](exercises/ex05-coroutines-basics/README.md) | `async`, `supervisorScope`, `withTimeoutOrNull` |  |
+| ex05 | [Parallel loading](exercises/ex05-coroutines-basics/README.md) | `async`, `supervisorScope`, `withTimeoutOrNull` | [Loading.kt](https://github.com/KamilBest/AndroidKatas/blob/my-solutions/exercises/ex05-coroutines-basics/src/main/kotlin/katas/ex05/Loading.kt) |
 | ex06 | [Cancellation](exercises/ex06-coroutines-cancellation/README.md) | `suspendCancellableCoroutine`, `ensureActive`, `NonCancellable` |  |
 | ex07 | [Search with Flow](exercises/ex07-flow-operators/README.md) | `debounce`, `flatMapLatest`, `stateIn`, `callbackFlow` |  |
 | ex08 | [Hot flows](exercises/ex08-hot-flows-sharedflow/README.md) | `StateFlow` vs `SharedFlow` vs `Channel`, `shareIn` |  |
