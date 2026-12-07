@@ -1,5 +1,11 @@
 package katas.ex05
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.withTimeoutOrNull
+
 // GIVEN: model and API
 data class Profile(val name: String)
 data class Policy(val id: String, val product: String)
@@ -14,9 +20,41 @@ interface InsuranceApi {
 
 class Loader(private val api: InsuranceApi, private val cache: Map<String, Policy> = emptyMap()) {
 
-    suspend fun loadDashboard(): Dashboard = TODO()
+    suspend fun loadDashboard(): Dashboard = coroutineScope {
+        val profile = async {
+            api.profile()
+        }
 
-    suspend fun loadPolicies(ids: List<String>): Map<String, Result<Policy>> = TODO()
+        val policies = async {
+            api.policyIds()
+        }
 
-    suspend fun policyOrCached(id: String, timeoutMs: Long): Policy? = TODO()
+        val claims = async {
+            api.claims()
+        }
+
+        Dashboard(profile = profile.await(), policies = policies.await(), claims = claims.await())
+    }
+
+    /** Any error of a single policy becomes its `Result.failure`, so catching `Exception` here is on purpose. */
+    @Suppress("TooGenericExceptionCaught")
+    suspend fun loadPolicies(ids: List<String>): Map<String, Result<Policy>> = supervisorScope {
+        val deferredPolicies = ids.associateWith { id ->
+            async {
+                api.policy(id)
+            }
+        }
+        deferredPolicies.mapValues { (_, deferred) ->
+            try {
+                Result.success(deferred.await())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+    }
+
+    suspend fun policyOrCached(id: String, timeoutMs: Long): Policy? =
+        withTimeoutOrNull(timeoutMs) { api.policy(id) } ?: cache[id]
 }
